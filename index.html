@@ -1831,9 +1831,40 @@ const Game = (() => {
   const alive = tk => tk === token && st && el && document.body.contains(el);
   const sleep = ms => new Promise(r => setTimeout(r, ms * (st && st.guided ? 1.4 : 1) / (APP_SETTINGS.speed || 1)));
 
+  // ---------- save / resume ----------
+  // The game is saved on the phone at the start of every turn and after every hand,
+  // so if the phone closes the app in the background you carry on where you were.
+  const SAVE_KEY = 'joyluck_game_v1';
+  let resumeAt = null;
+  function saveGame(at) {
+    try {
+      const s = { ...st, pending: null, claim: null, coach: null, confirm: null, sel: null, menu: false, why: false, hint: false, claimRec: null, claimAlt: null,
+        players: st.players.map(p => ({ ...p, bites: [...(p.bites || [])] })) };
+      localStorage.setItem(SAVE_KEY, JSON.stringify({ v: 1, at, st: s }));
+    } catch (e) { }
+  }
+  function clearSave() { try { localStorage.removeItem(SAVE_KEY); } catch (e) { } }
+  function loadSave() {
+    try {
+      const o = JSON.parse(localStorage.getItem(SAVE_KEY));
+      if (!o || o.v !== 1 || !o.st || !o.at) return false;
+      st = o.st; st.players.forEach(p => { p.bites = new Set(p.bites); });
+      resumeAt = o.at;
+      return true;
+    } catch (e) { clearSave(); st = null; return false; }
+  }
+  function resume() {
+    const at = resumeAt; resumeAt = null;
+    const tk = ++token;
+    if (at.result) { render(); return; }
+    st.msg = 'Welcome back! Your game is just as you left it.';
+    render();
+    loop(tk, at);
+  }
+
   // ---------- setup ----------
   function newMatch(rounds, guided) {
-    token++;
+    token++; resumeAt = null;
     st = {
       guided: !!guided,
       players: [0, 1, 2, 3].map(i => ({ name: i ? BOT_NAMES[i - 1] : 'You', chips: 400, human: i === 0 })),
@@ -1968,10 +1999,11 @@ const Game = (() => {
   }
 
   // ---------- main loop ----------
-  async function loop(tk) {
-    let p = st.dealer, needDraw = false, drawInfo = { first: true };
+  async function loop(tk, at) {
+    let p = at ? at.p : st.dealer, needDraw = at ? at.needDraw : false, drawInfo = at ? at.drawInfo : { first: true };
     while (alive(tk)) {
       st.turn = p;
+      saveGame({ p, needDraw, drawInfo });
       if (needDraw) {
         const d = await drawTile(p, drawInfo.fromKong, tk);
         if (!alive(tk)) return;
@@ -2315,6 +2347,8 @@ const Game = (() => {
     afterHand(w === st.dealer);
     if (w === 0) Store.bump('gamesWon');
     Store.bump('handsPlayed');
+    Store.touchStreak();
+    if (st.matchOver) clearSave(); else saveGame({ result: true });
     render();
   }
   function drawGame() {
@@ -2323,6 +2357,8 @@ const Game = (() => {
     st.pending = null;
     afterHand(true);
     Store.bump('handsPlayed');
+    Store.touchStreak();
+    if (st.matchOver) clearSave(); else saveGame({ result: true });
     render();
   }
   function afterHand(dealerStays) {
@@ -2575,7 +2611,7 @@ const Game = (() => {
       case 'menu': st.menu = true; render(); break;
       case 'closemenu': st.menu = false; render(); break;
       case 'pause': st.menu = false; App.go('learn'); break;
-      case 'quit': { const g = st.guided; token++; st = null; App.go(g ? 'learn' : 'play'); break; }
+      case 'quit': { const g = st.guided; token++; st = null; resumeAt = null; clearSave(); App.go(g ? 'learn' : 'play'); break; }
     }
   }
   function onChange(e) {
@@ -2586,13 +2622,17 @@ const Game = (() => {
     render();
   }
 
+  loadSave();   // a game left on the phone shows up as "Resume" straight away
+
   return {
     mount(container, arg) {
       el = container;
       el.onclick = onClick;
       el.onchange = onChange;
       const o = typeof arg === 'object' && arg ? arg : { rounds: arg };
-      if (!st || o.rounds) newMatch(o.rounds, o.guided);
+      if (o.rounds) newMatch(o.rounds, o.guided);
+      else if (!st && !loadSave()) newMatch(1, false);
+      else if (resumeAt) resume();
       else render();
     },
     active: () => !!st,
@@ -2612,7 +2652,8 @@ const Store = (() => {
   d = Object.assign({ xp: 0, lessons: {}, rating: 800, ratingHist: [], pstats: {}, solved: 0, streak: { last: null, days: 0 }, gamesWon: 0, handsPlayed: 0, matchesWon: 0, settings: {} }, d);
   Object.assign(APP_SETTINGS, d.settings);
   const save = () => { try { localStorage.setItem(STORE_KEY, JSON.stringify(d)); } catch (e) { } };
-  const today = () => new Date().toISOString().slice(0, 10);
+  // The phone's own calendar day (Nairobi time on a Kenyan phone). off = days ago.
+  const today = (off = 0) => { const x = new Date(Date.now() - off * 864e5); return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`; };
   return {
     d, save,
     saveSettings() { d.settings = { ...APP_SETTINGS }; save(); document.body.classList.toggle('nolabels', !APP_SETTINGS.labels); },
@@ -2620,10 +2661,11 @@ const Store = (() => {
     touchStreak() {
       const t = today();
       if (d.streak.last === t) return;
-      const y = new Date(Date.now() - 864e5).toISOString().slice(0, 10);
-      d.streak.days = d.streak.last === y ? d.streak.days + 1 : 1;
+      d.streak.days = d.streak.last === today(1) ? d.streak.days + 1 : 1;
       d.streak.last = t; save();
     },
+    // The streak as it really stands: still alive if you played today or yesterday, otherwise broken.
+    streakNow() { return d.streak.last === today() || d.streak.last === today(1) ? d.streak.days : 0; },
     reset() { try { localStorage.removeItem(STORE_KEY); } catch (e) { } location.reload(); },
   };
 })();
@@ -2680,7 +2722,7 @@ const App = (() => {
         <div class="fan" aria-hidden="true">${[31, 18, 27, 13, 32, 33].map((t, i) => tileHTML(t, { size: 'lg', cls: 'f' + i })).join('')}</div>
         <div class="pills">
           <span class="pill"><b>${d.rating}</b> ${rname}</span>
-          <span class="pill"><b>${d.streak.days}</b> day streak</span>
+          <span class="pill"><b>${Store.streakNow()}</b> day streak</span>
           <span class="pill"><b>${done}/${LESSONS.length}</b> lessons</span>
         </div>
       </section>

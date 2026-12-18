@@ -1,6 +1,6 @@
 // Offline support: keep a copy of the app on the phone.
 // Online: always fetch the newest version first. Offline: use the saved copy.
-const CACHE = 'joyluck-20261218230441';
+const CACHE = 'joyluck-20261218231204';
 const FILES = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png', './apple-touch-icon.png'];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES)).then(() => self.skipWaiting()));
