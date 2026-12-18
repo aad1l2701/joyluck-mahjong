@@ -2396,6 +2396,7 @@ const Game = (() => {
   function answer(a) {
     const pd = st.pending;
     if (!pd) return;
+    Store.touchStreak();   // any move in a game keeps the streak alive (counts once a day)
     st.pending = null; st.sel = null; st.hint = false; st.why = false;
     pd.resolve(a);
   }
