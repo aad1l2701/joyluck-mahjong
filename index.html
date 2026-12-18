@@ -358,6 +358,9 @@ nav.tabs button.on svg { stroke-width: 2.3; }
 .claimbar .cadvice { margin: 6px 0; }
 .claimbar .cbtns { margin-top: 4px; }
 .claimbar .cbtns .btn { min-height: 46px; }
+.ohead > b { white-space: nowrap; flex: none; }
+.ohead .rel { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; flex: 0 1 auto; }
+.ohead .chips, .ohead .cnt, .ohead .fl, .ohead .wind { flex: none; }
 
 </style>
 <link rel="manifest" href="manifest.webmanifest">
@@ -1821,7 +1824,7 @@ const Coach = (() => {
 })();
 
 // ===== Play vs computer, with a coach =====
-const BOT_NAMES = ['Mei', 'Amina', 'Grace'];
+const BOT_NAMES = ['Shah Rukh Khan', 'Dev Patel', 'Aishwarya Rai'];
 const REL = ['You', 'Lower · right', 'Opposite', 'Upper · left'];
 
 const Game = (() => {
