@@ -1852,6 +1852,7 @@ const Game = (() => {
       const o = JSON.parse(localStorage.getItem(SAVE_KEY));
       if (!o || o.v !== 1 || !o.st || !o.at) return false;
       st = o.st; st.players.forEach(p => { p.bites = new Set(p.bites); });
+      st.players.forEach((p, i) => { if (i) p.name = BOT_NAMES[i - 1]; });   // old saves pick up the current names
       resumeAt = o.at;
       return true;
     } catch (e) { clearSave(); st = null; return false; }
