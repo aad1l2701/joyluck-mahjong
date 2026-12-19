@@ -362,6 +362,50 @@ nav.tabs button.on svg { stroke-width: 2.3; }
 .ohead .rel { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; flex: 0 1 auto; }
 .ohead .chips, .ohead .cnt, .ohead .fl, .ohead .wind { flex: none; }
 
+/* ===== table setup: walls & dice ===== */
+.wallsvg { display: block; width: 100%; max-width: 340px; margin: 8px auto; }
+.wallsvg .felt { fill: var(--jade); }
+.wallsvg .st { fill: #fbf6ea; stroke: #c9b98f; stroke-width: .8; }
+.wallsvg .st.fw { fill: #f7c6cc; stroke: #b8282f; }
+.wallsvg .st.lift { fill: #f0c75e; stroke: #9c7215; }
+.wallsvg .st.gap { fill: rgba(255,255,255,.08); stroke: #ffd56b; stroke-dasharray: 2 1.5; stroke-width: 1.2; }
+.wallsvg .st.deal { fill: #9fdcb7; stroke: #1f9255; }
+.wallsvg text { font-family: inherit; }
+.wallsvg .wl { fill: #fbf6ea; font-size: 12px; font-weight: 700; }
+.wallsvg .sn { fill: #ffd56b; font-size: 8px; font-weight: 800; }
+.wallsvg .wc { fill: #fff; font-size: 15px; font-weight: 800; }
+.wallsvg .wd { fill: #cfe8dc; font-size: 11.5px; }
+.die { fill: #fffdf6; stroke: #cdbf9b; stroke-width: 1; }
+.pip { fill: #1d2a3a; } .pip.red { fill: #b8282f; }
+.dice { vertical-align: middle; }
+.wlegend { display: flex; flex-wrap: wrap; gap: 6px 14px; justify-content: center; font-size: 13px; color: var(--muted); margin: 2px 0 8px; }
+.wlegend span { display: inline-flex; align-items: center; gap: 5px; }
+.wlegend .k { width: 12px; height: 12px; border-radius: 3px; display: inline-block; border: 1.2px solid; }
+.wlegend .k.fw { background: #f7c6cc; border-color: #b8282f; } .wlegend .k.lift { background: #f0c75e; border-color: #9c7215; }
+.wlegend .k.gap { background: #2e6b58; border: 1.5px dashed #c99a1e; } .wlegend .k.deal { background: #9fdcb7; border-color: #1f9255; }
+.demo-say { font-size: 15px; line-height: 1.45; }
+.nowrap { white-space: nowrap; }
+.wallstrip { display: inline-grid; grid-template-columns: repeat(9, auto); gap: 0; margin: 6px 0; }
+.wallstrip .tile { margin: 0 !important; box-shadow: none; }
+.steps { padding-left: 22px; } .steps li { margin: 6px 0; }
+.rolls { display: grid; grid-template-columns: 1fr auto auto; gap: 6px 10px; align-items: center; margin: 6px 0 4px; }
+.rolls .top { font-weight: 800; color: var(--red); }
+.setupsheet { max-height: 88vh; overflow: auto; }
+.setupsheet h3 { margin: 14px 0 4px; }
+.stripsvg { display: block; width: 100%; max-width: 340px; margin: 4px auto 6px; }
+.stripsvg .felt { fill: var(--jade); }
+.stripsvg .st { fill: #fbf6ea; stroke: #c9b98f; stroke-width: .8; }
+.stripsvg .st.fw { fill: #f7c6cc; stroke: #b8282f; } .stripsvg .st.lift { fill: #f0c75e; stroke: #9c7215; }
+.stripsvg .st.gap { fill: rgba(255,255,255,.08); stroke: #ffd56b; stroke-dasharray: 3 2; stroke-width: 1.2; }
+.stripsvg .st.deal { fill: #9fdcb7; stroke: #1f9255; }
+.stripsvg text { font-family: inherit; }
+.stripsvg .sn2 { fill: #ffd56b; font-size: 10px; font-weight: 800; }
+.stripsvg .sl { fill: #fbf6ea; font-size: 11px; font-weight: 700; } .stripsvg .sl2 { fill: #cfe8dc; font-size: 10px; }
+.stripsvg .brk { fill: none; stroke: #f7c6cc; stroke-width: 1.5; }
+.wallsvg { flex: none; aspect-ratio: 1 / 1; height: auto; }
+.stripsvg { flex: none; aspect-ratio: 320 / 96; height: auto; }
+.setupsheet > * { flex-shrink: 0; }
+
 </style>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -880,6 +924,107 @@ function winPayments(doubles, winner, shooter, pao) {
 }
 const payFull = d => Math.pow(2, Math.max(1, Math.min(LIMIT, d)));
 
+// ===== Setting up the table: walls, dice, breaking the wall, the flower wall =====
+// Follows the rule book (page 3) plus how the Joyluck table does it in practice:
+//  - each wall is 18 pairs; East and West add one more pair (19) once the winds are known
+//  - East throws both dice; count anti-clockwise from East (E 1,5,9 · S 2,6,10 · W 3,7,11 · N 4,8,12)
+//  - on that wall count the total in pairs from the player's right; lift that pair onto the one before it
+//  - the pairs before the gap are the flower wall; the deal starts at the gap and goes clockwise
+//  - East, South, West, North take 4 tiles at a time, three times round, then 1 each; East 1 extra
+
+const SEAT_NAMES = ['East', 'South', 'West', 'North'];
+const diceWall = n => (n - 1) % 4;                       // seat wind (0 = East) whose wall is broken
+const wallPairs = w => (w === 0 || w === 2 ? 19 : 18);   // East and West have 19 pairs
+const rollDie = () => 1 + Math.floor(Math.random() * 6);
+const countPath = n => Array.from({ length: n }, (_, i) => `${SEAT_NAMES[i % 4][0]}${i + 1}`).join(' → ');
+
+const PIPS = { 1: [[1, 1]], 2: [[0, 0], [2, 2]], 3: [[0, 0], [1, 1], [2, 2]], 4: [[0, 0], [2, 0], [0, 2], [2, 2]], 5: [[0, 0], [2, 0], [1, 1], [0, 2], [2, 2]], 6: [[0, 0], [2, 0], [0, 1], [2, 1], [0, 2], [2, 2]] };
+function dieSVG(v, x, y, s) {
+  const g = s / 4, r = s / 10;
+  return `<rect x="${x}" y="${y}" width="${s}" height="${s}" rx="${s / 5}" class="die"/>` +
+    PIPS[v].map(([i, j]) => `<circle cx="${x + g * (i + 1)}" cy="${y + g * (j + 1)}" r="${r}" class="${v === 1 || v === 4 ? 'pip red' : 'pip'}"/>`).join('');
+}
+function diceHTML(a, b) {
+  return `<svg class="dice" viewBox="0 0 84 38" width="84" height="38" aria-label="Dice: ${a} and ${b}">${dieSVG(a, 2, 2, 34)}${dieSVG(b, 46, 2, 34)}</svg>`;
+}
+
+// Bird's-eye view of the table. Position 0 is the bottom of the picture, 1 right, 2 top, 3 left.
+// o = { seatAt:[wind at each position], labels:[...], brokenPos, n, dice:[a,b] }
+function wallSVG(o) {
+  const S = 11, T = 15, C = 160;
+  let walls = '', nums = '', labels = '';
+  for (let pos = 0; pos < 4; pos++) {
+    const k = wallPairs(o.seatAt[pos]), half = k * S / 2;
+    const broken = pos === o.brokenPos && o.n;
+    for (let i = 0; i < k; i++) {          // i = 0 is the pair at the player's right-hand end
+      let x, y, w, h, nx, ny, lx = 0, ly = 0;
+      if (pos === 0) { x = C + half - (i + 1) * S; y = 282; w = S; h = T; nx = x + S / 2; ny = 277; ly = -4; }
+      if (pos === 1) { x = 282; y = C - half + i * S; w = T; h = S; nx = 275; ny = y + S / 2 + 2.5; lx = -4; }
+      if (pos === 2) { x = C - half + i * S; y = 23; w = S; h = T; nx = x + S / 2; ny = 48; ly = 4; }
+      if (pos === 3) { x = 23; y = C + half - (i + 1) * S; w = T; h = S; nx = 45; ny = y + S / 2 + 2.5; lx = 4; }
+      const num = i + 1;
+      let cls = 'st';
+      if (broken) cls = num < o.n ? 'st fw' : num === o.n ? 'st gap' : num <= o.n + 2 ? 'st deal' : 'st';
+      walls += `<rect class="${cls}" x="${x + .6}" y="${y + .6}" width="${w - 1.2}" height="${h - 1.2}" rx="2"/>`;
+      if (broken && num === o.n - 1) walls += `<rect class="st lift" x="${x + .6 + lx}" y="${y + .6 + ly}" width="${w - 1.2}" height="${h - 1.2}" rx="2"/>`;
+      if (broken && (num === 1 || num === o.n)) nums += `<text class="sn" x="${nx}" y="${ny}" text-anchor="middle">${num}</text>`;
+    }
+    const lab = o.labels[pos], wind = SEAT_NAMES[o.seatAt[pos]];
+    const text = lab === wind ? wind : `${lab} · ${wind}`;
+    if (pos === 0) labels += `<text class="wl" x="${C}" y="${broken ? 262 : 270}" text-anchor="middle">${text}</text>`;
+    if (pos === 1) labels += `<text class="wl" transform="translate(${broken ? 262 : 268} ${C}) rotate(90)" text-anchor="middle">${text}</text>`;
+    if (pos === 2) labels += `<text class="wl" x="${C}" y="${broken ? 66 : 58}" text-anchor="middle">${text}</text>`;
+    if (pos === 3) labels += `<text class="wl" transform="translate(${broken ? 58 : 52} ${C}) rotate(-90)" text-anchor="middle">${text}</text>`;
+  }
+  const mid = o.n ? `${dieSVG(o.dice[0], C - 37, C - 58, 32)}${dieSVG(o.dice[1], C + 5, C - 58, 32)}
+    <text class="wc" x="${C}" y="${C - 6}" text-anchor="middle">${o.n} → ${SEAT_NAMES[o.seatAt[o.brokenPos]]}'s wall</text>
+    <text class="wd" x="${C}" y="${C + 28}" text-anchor="middle">Deal goes clockwise ↻</text>` : '';
+  return `<svg class="wallsvg" viewBox="0 0 320 320" role="img" aria-label="The table seen from above, with the four walls">
+    <rect x="0" y="0" width="320" height="320" rx="18" class="felt"/>${walls}${nums}${labels}${mid}</svg>`;
+}
+
+const WALL_LEGEND = `<div class="wlegend"><span><i class="k fw"></i>Flower wall</span><span><i class="k lift"></i>Lifted pair</span><span><i class="k gap"></i>Gap</span><span><i class="k deal"></i>East's first 4 tiles</span></div>`;
+
+function breakText(a, b, who) {
+  const n = a + b, w = diceWall(n), owner = who ? who(w) : `${SEAT_NAMES[w]}'s`;
+  return `East threw <b>${a} + ${b} = ${n}</b>. Count anti-clockwise from East: ${countPath(n)}, so it's <b>${owner} wall</b>.
+    Count ${n} pairs from that player's right and lift pair ${n} on top of pair ${n - 1}.
+    ${n - 1 === 1 ? 'Pair 1' : `Pairs 1–${n - 1}`} (with the lifted pair) are the <b>flower wall</b>. The deal starts at the gap.`;
+}
+
+// The interactive "throw the dice" panel used in the setup lesson.
+function setupDemoHTML(a = 4, b = 2) {
+  const n = a + b;
+  return `${wallSVG({ seatAt: [0, 1, 2, 3], labels: SEAT_NAMES, brokenPos: diceWall(n), n, dice: [a, b] })}
+    ${breakStripSVG(n, SEAT_NAMES[diceWall(n)] + "'s")}
+    ${WALL_LEGEND}<p class="demo-say">${breakText(a, b)}</p>
+    <button class="btn primary" data-throw="1">🎲 Throw the dice again</button>`;
+}
+
+// Close-up of the broken wall as its owner sees it: pair 1 at the right-hand end.
+function breakStripSVG(n, owner = '') {
+  const m = n + 3, W = Math.min(24, 296 / m), R = 312, H = 22, Y = 44;
+  let g = '';
+  for (let num = 1; num <= m; num++) {
+    const x = R - num * W, w = W - 2;
+    if (num === n) { g += `<rect class="st gap" x="${x}" y="${Y - 5}" width="${w}" height="${H + 5}" rx="2.5"/>`; }
+    else {
+      const cls = num < n ? 'st fw' : num <= n + 2 ? 'st deal' : 'st';
+      g += `<rect class="${cls}" x="${x}" y="${Y}" width="${w}" height="${H}" rx="2.5"/><rect class="${cls}" x="${x}" y="${Y - 5}" width="${w}" height="${H}" rx="2.5"/>`;
+      if (num === n - 1) g += `<rect class="st lift" x="${x}" y="${Y - 10}" width="${w}" height="${H}" rx="2.5"/>`;
+    }
+    g += `<text class="sn2" x="${x + w / 2}" y="${Y + H + 13}" text-anchor="middle">${num}</text>`;
+  }
+  const fwL = R - (n - 1) * W, fwR = R - 2, dealC = Math.max(42, R - (n + 1) * W);
+  const fwC = Math.min(284, (fwL + fwR) / 2);
+  return `<svg class="stripsvg" viewBox="0 0 320 96" role="img" aria-label="Close-up of the broken wall">
+    <rect x="0" y="0" width="320" height="96" rx="14" class="felt"/>
+    <path d="M${fwL} 22 V17 H${fwR} V22" class="brk"/><text class="sl" x="${fwC}" y="13" text-anchor="middle">flower wall</text>
+    <text class="sl" x="${dealC}" y="28" text-anchor="middle">← deal starts</text>
+    <text class="sl2" x="${R}" y="91" text-anchor="end">${owner ? owner + ' ' : ''}right-hand end →</text>
+    ${g}</svg>`;
+}
+
 // ===== Lessons (from the Joyluck Club Nairobi rule book, Oct 2025 edition) =====
 const tip = s => `<div class="tip"><b>Coach's tip</b> ${s}</div>`;
 const rule = s => `<div class="rulebox">${s}</div>`;
@@ -966,12 +1111,17 @@ const LESSONS = [
     ],
   },
   {
-    id: 'setup', level: 0, title: 'Seats, Wall & Chips', icon: '🧱', mins: 5,
+    id: 'setup', level: 0, title: 'Setting Up: Seats, Walls & Dice', icon: '🧱', mins: 8,
     cards: [
-      { title: 'Choosing seats', html: `
-        <p>Take one each of 東 南 西 北 (face down). Everyone throws the dice: <b>highest throw picks a wind first</b>, then second, third, and the lowest takes the last one.</p>
-        <p>Sit according to your wind. <b>East is the dealer.</b></p>
-        ${T('1234z', 'md')}` },
+      { title: '1. Mix and build the walls', html: `
+        <p>Tip all the tiles <b>face down</b> in the middle and mix them well.</p>
+        <p>Each player takes <b>18 tiles</b> and lines them up in front of their rack, then puts <b>another 18 on top</b>. That's your wall: 18 long, 2 high, which the rule book calls <b>18 pairs</b>.</p>
+        <div class="center"><span class="wallstrip">${Array(18).fill(tileHTML(0, { size: 'xs', back: true })).join('')}</span></div>
+        <p class="muted center">A wall is 2 tiles high (shown shorter here).</p>` },
+      { title: '2. Throw for seats', html: `
+        <p>Everyone throws the <b>two dice</b>, one player at a time. The <b>highest throw is East</b>, the dealer.</p>
+        <p>The other winds follow from where everyone sits: <b>South</b> on East's right, <b>West</b> opposite, <b>North</b> on East's left.</p>
+        ${tip('The rule book also describes putting one each of 東 南 西 北 face down: the highest throw picks a wind first, then second, third and last, and everyone sits by their wind.')}` },
       { title: 'Who sits where', html: `
         <div class="seatmap">
           <div class="s top">West</div><div class="s left">North</div><div class="s right">South</div><div class="s bottom">East (dealer)</div>
@@ -979,25 +1129,44 @@ const LESSONS = [
         </div>
         <p><b>Play moves anti-clockwise</b>: East → South → West → North.</p>
         <p>Your <b>Upper player</b> (who discards to you) is on your <b>left</b>. Your <b>Lower player</b> is on your <b>right</b>.</p>` },
-      { title: 'Building and breaking the wall', html: `
-        <p>Each player builds a wall of <b>18 pairs</b> (18 tiles long, 2 high).</p>
-        <p>East throws the dice. Count <b>anti-clockwise</b> from East to find whose wall is broken:</p>
+      { title: '3. East and West add a pair', html: `
+        <p>Once everyone knows their wind, <b>East and West each add one more pair</b> (2 tiles) to their wall.</p>
+        <table class="mini"><tr><td><b>East</b></td><td>19 pairs</td></tr><tr><td><b>South</b></td><td>18 pairs</td></tr><tr><td><b>West</b></td><td>19 pairs</td></tr><tr><td><b>North</b></td><td>18 pairs</td></tr></table>
+        ${wallSVG({ seatAt: [0, 1, 2, 3], labels: SEAT_NAMES })}` },
+      { title: '4. East throws the dice', html: `
+        <p><b>East throws both dice together</b> and adds them up. Count <b>anti-clockwise</b> round the table, starting with East as 1, to find whose wall is broken:</p>
         <table class="mini"><tr><td><b>East</b></td><td>1, 5, 9</td></tr><tr><td><b>South</b></td><td>2, 6, 10</td></tr><tr><td><b>West</b></td><td>3, 7, 11</td></tr><tr><td><b>North</b></td><td>4, 8, 12</td></tr></table>
-        <p>On that wall, count the dice number from the <b>right-hand side</b> of the player and break there. Tiles are then picked off the wall <b>clockwise</b>, with each player taking their turn anti-clockwise.</p>` },
-      { title: 'The deal', html: `
-        ${rule('Everyone takes <b>13 tiles</b>, except <b>East takes 14</b>.')}
-        <p>Before play starts, everyone puts out their Flowers and picks replacements from the <b>flower wall</b> (the back end of the wall).</p>
-        <p><b>East begins</b> by discarding one tile. East doesn't draw first, because they already have 14.</p>` },
+        <p>Example: East throws <b>4 + 2 = 6</b>. Counting East 1, South 2, West 3, North 4, East 5, South 6 → <b>South's wall</b>.</p>` },
+      { title: '5. Break the wall: the flower wall', html: `
+        <p>On that player's wall, count the dice number <b>in pairs from their right-hand end</b>.</p>
+        <p>With a 6: count to the <b>6th pair</b>, lift it off and put it <b>on top of the 5th pair</b>.</p>
+        <p>Pairs 1 to 5 (with the lifted pair on top) are now the <b>flower wall</b>. Whenever someone needs a replacement tile (for a Flower or a Kong), it comes from here.</p>
+        ${wallSVG({ seatAt: [0, 1, 2, 3], labels: SEAT_NAMES, brokenPos: 1, n: 6, dice: [4, 2] })}${breakStripSVG(6, "South's")}${WALL_LEGEND}` },
+      { title: 'Try it: throw the dice', html: `
+        <p>Tap the button to throw. The picture shows whose wall breaks and where the flower wall is.</p>
+        <div class="dicedemo">${setupDemoHTML(4, 2)}</div>` },
+      { title: '6. The deal', html: `
+        <p>The deal starts at the gap. Tiles are taken off the wall going <b>clockwise</b>, away from the flower wall.</p>
+        <p>Players take turns <b>anti-clockwise</b>: East first, then South, West, North.</p>
+        <ul class="steps"><li>Each player takes <b>4 tiles</b> (2 pairs) at a time.</li><li>Three times round: <b>12 tiles each</b>.</li><li>Then <b>1 tile each</b>, and East takes <b>1 extra</b>.</li></ul>
+        ${rule('Everyone ends with <b>13 tiles</b>, except <b>East with 14</b>.')}` },
+      { title: '7. Flowers, then East starts', html: `
+        <p>Before play starts, everyone puts out their <b>Flowers</b> and takes replacements from the <b>flower wall</b>, until nobody has a Flower in their hand.</p>
+        <p><b>East begins</b> by discarding one tile. East doesn't draw first, because they already have 14.</p>
+        <p>From then on, <b>play moves anti-clockwise</b> and tiles are taken from the wall <b>clockwise</b>.</p>` },
       { title: 'Chips: 400 each', html: `
         <p>Each player should start with at least <b>400 units</b>:</p>
         <table class="mini"><tr><td>10 chips</td><td>× 1</td><td>= 10</td></tr><tr><td>9 chips</td><td>× 10</td><td>= 90</td></tr><tr><td>4 chips</td><td>× 50</td><td>= 200</td></tr><tr><td>1 chip</td><td>× 100</td><td>= 100</td></tr><tr><td colspan="2"><b>Total</b></td><td><b>400</b></td></tr></table>` },
     ],
     quiz: [
-      { q: 'Who is the dealer?', options: ['Whoever threw the highest dice', 'East Wind', 'North Wind', 'The youngest player'], answer: 1, explain: 'East Wind is always the dealer.' },
+      { q: 'Who is the dealer?', options: ['Whoever threw the highest dice', 'East Wind', 'North Wind', 'The youngest player'], answer: 1, explain: 'East Wind is always the dealer. At the start, the highest dice throw becomes East.' },
+      { q: 'Which players build 19 pairs?', options: ['Everyone', 'East and West', 'South and North', 'Only East'], answer: 1, explain: 'Everyone starts with 18 pairs. Once the winds are known, East and West each add one more pair.' },
+      { q: 'East throws a 7. Whose wall is broken?', options: ['East', 'South', 'West', 'North'], answer: 2, explain: 'Count anti-clockwise from East: West = 3, 7, 11.' },
+      { q: 'East throws a 6 and it lands on South. What happens on South\'s wall?', options: ['Lift the 6th pair onto the 5th pair', 'Lift the 5th pair onto the 6th pair', 'Just break after the 6th pair', 'Take the 6th pair for East'], answer: 0, explain: 'Count 6 pairs from South\'s right and lift the 6th onto the 5th. Pairs 1–5 are the flower wall; the deal starts at the gap.' },
+      { q: 'What is the flower wall for?', options: ['Replacement tiles for Flowers and Kongs', 'The last tiles of the game', 'East\'s extra tile', 'Tiles nobody may touch'], answer: 0, explain: 'When you put out a Flower or declare a Kong, your replacement tile comes from the flower wall.' },
+      { q: 'At the deal, how many tiles does each player take at a time (the first three rounds)?', options: ['1', '2', '4', '13'], answer: 2, explain: '4 tiles (2 pairs) at a time, three times round, then 1 each. East takes 1 extra.' },
       { q: 'How many tiles does East start with?', options: ['13', '14', '16', '18'], answer: 1, explain: 'East takes 14 and begins by discarding. Everyone else takes 13.' },
-      { q: 'Which direction does play move?', options: ['Clockwise', 'Anti-clockwise'], answer: 1, explain: 'Play moves anti-clockwise; tiles are picked off the wall clockwise.' },
       { q: 'Your Upper player (who discards to you) sits…', options: ['On your left', 'On your right', 'Opposite you'], answer: 0, explain: 'Upper player is on your left; Lower player is on your right.' },
-      { q: 'East throws a 7. Whose wall is broken?', options: ['East', 'South', 'West', 'North'], answer: 2, explain: 'West = 3, 7, 11.' },
     ],
   },
   {
@@ -1869,10 +2038,17 @@ const Game = (() => {
   // ---------- setup ----------
   function newMatch(rounds, guided) {
     token++; resumeAt = null;
+    // Throw for seats: everyone throws two dice, highest is East (ties throw again).
+    let seatRolls, best;
+    do {
+      seatRolls = [0, 1, 2, 3].map(() => [rollDie(), rollDie()]);
+      const tot = seatRolls.map(r => r[0] + r[1]), mx = Math.max(...tot);
+      best = tot.filter(t => t === mx).length === 1 ? tot.indexOf(mx) : -1;
+    } while (best < 0);
     st = {
       guided: !!guided,
       players: [0, 1, 2, 3].map(i => ({ name: i ? BOT_NAMES[i - 1] : 'You', chips: 400, human: i === 0 })),
-      dealer: rnd(4), table: 0, dealerMoves: 0, handNo: 0, rounds: rounds || 1,
+      dealer: best, seatRolls, table: 0, dealerMoves: 0, handNo: 0, rounds: rounds || 1,
       stats: { best: 0, good: 0, inacc: 0, mistake: 0, missedWin: 0, n: 0 },
       matchOver: false,
     };
@@ -1890,7 +2066,10 @@ const Game = (() => {
     st.wall = buildWall();
     st.players.forEach(p => Object.assign(p, { hand: [], melds: [], flowers: [], discards: [], bites: new Set(), kongChain: 0, lastDraw: null }));
     st.turn = st.dealer; st.discardCount = 0; st.claimHappened = false; st.last = null;
-    st.msg = `Hand ${st.handNo}: ${P(st.dealer).name} ${st.dealer === 0 ? 'are' : 'is'} East (dealer).`;
+    // East throws both dice to break the wall (see setup.js for the picture)
+    st.breakDice = [rollDie(), rollDie()];
+    const bn = st.breakDice[0] + st.breakDice[1], bp = [0, 1, 2, 3].find(q => seatOf(q) === diceWall(bn));
+    st.msg = `Hand ${st.handNo}: ${P(st.dealer).name} (East) threw ${bn}, so ${bp === 0 ? 'your' : P(bp).name + '\'s'} wall is broken.`;
     st.result = null; st.pending = null; st.claim = null; st.coach = null; st.review = []; st.feedback = null; st.fbShort = null; st.confirm = null; st.handStats = { best: 0, good: 0, inacc: 0, mistake: 0, n: 0 };
     for (let k = 0; k < 4; k++) {
       const p = (st.dealer + k) % 4;
@@ -1909,7 +2088,30 @@ const Game = (() => {
     }
     sortHands();
     render();
-    loop(tk);
+    if (APP_SETTINGS.showSetup === false) return loop(tk);
+    waitHuman({ kind: 'setup' }).then(() => { if (alive(tk)) loop(tk); });
+  }
+  function setupSheet() {
+    const [a, b] = st.breakDice, n = a + b, bp = [0, 1, 2, 3].find(q => seatOf(q) === diceWall(n));
+    const nm = p => P(p).name, tot = r => r[0] + r[1];
+    const first = st.handNo === 1 && st.seatRolls;
+    const order = first ? [0, 1, 2, 3].sort((x, y) => tot(st.seatRolls[y]) - tot(st.seatRolls[x])) : [];
+    const east = st.dealer === 0 ? 'You are' : `${nm(st.dealer)} is`;
+    return `<div class="modal"><div class="sheet setupsheet">
+      <h2>Hand ${st.handNo}: setting up</h2>
+      ${first ? `<h3>Throwing for seats</h3>
+        <div class="rolls">${order.map((p, i) => `<span class="${i ? '' : 'top'}">${nm(p)}</span>${diceHTML(...st.seatRolls[p])}<b>${tot(st.seatRolls[p])}</b>`).join('')}</div>
+        <p>${nm(st.dealer)} threw highest. ${east} <b>East</b>, the dealer.</p>
+        <p class="muted">Everyone built 18 pairs. East and West now add one more pair each (19).</p>`
+        : `<p>${east} <b>East</b> (dealer) this hand.</p>`}
+      <h3>Breaking the wall</h3>
+      ${wallSVG({ seatAt: [0, 1, 2, 3].map(seatOf), labels: [0, 1, 2, 3].map(nm), brokenPos: bp, n, dice: [a, b] })}
+      ${breakStripSVG(n, bp === 0 ? "Your" : nm(bp) + "'s")}
+      ${WALL_LEGEND}
+      <p class="demo-say">${breakText(a, b, () => bp === 0 ? 'your' : `${nm(bp)}'s`)}</p>
+      <p class="demo-say">Then East, South, West and North take <b>4 tiles at a time</b>, three times round, then 1 each. East takes 1 extra. Flowers are replaced from the flower wall.</p>
+      <label class="row"><input type="checkbox" data-set="showSetup" ${APP_SETTINGS.showSetup !== false ? 'checked' : ''}> Show this before every hand</label>
+      <button class="btn primary big" data-act="dealgo">Deal the tiles</button></div></div>`;
   }
   function sortHands() { st.players.forEach(p => { p.hand = sortTiles(p.hand); }); }
 
@@ -2570,6 +2772,7 @@ const Game = (() => {
         ${actionsHTML()}
       </div>
       ${whySheet()}
+      ${pd && pd.kind === 'setup' ? setupSheet() : ''}
       ${resultHTML()}
       ${st.menu ? menuHTML() : ''}
     </div>`;
@@ -2578,6 +2781,7 @@ const Game = (() => {
     return `<div class="modal"><div class="sheet"><h2>Game menu</h2>
       <label class="row"><input type="checkbox" data-set="coach" ${APP_SETTINGS.coach ? 'checked' : ''}> Coach (grades your discards, gives hints)</label>
       <label class="row"><input type="checkbox" data-set="labels" ${APP_SETTINGS.labels ? 'checked' : ''}> Helper numbers on tiles</label>
+      <label class="row"><input type="checkbox" data-set="showSetup" ${APP_SETTINGS.showSetup !== false ? 'checked' : ''}> Show the dice &amp; wall break before each hand</label>
       <label class="row">Opponents <select data-set="botLevel"><option value="easy" ${APP_SETTINGS.botLevel === 'easy' ? 'selected' : ''}>Relaxed</option><option value="normal" ${APP_SETTINGS.botLevel !== 'easy' ? 'selected' : ''}>Sharp</option></select></label>
       <label class="row">Speed <select data-set="speed"><option value="0.6" ${APP_SETTINGS.speed == 0.6 ? 'selected' : ''}>Slow</option><option value="1" ${APP_SETTINGS.speed == 1 ? 'selected' : ''}>Normal</option><option value="2" ${APP_SETTINGS.speed == 2 ? 'selected' : ''}>Fast</option></select></label>
       <button class="btn primary" data-act="closemenu">Resume</button>
@@ -2611,6 +2815,7 @@ const Game = (() => {
       case 'cpong': answer({ type: 'pong' }); break;
       case 'cchow': answer({ type: 'chow', start: +b.dataset.s }); break;
       case 'pass': answer({ type: 'pass' }); break;
+      case 'dealgo': if (pd && pd.kind === 'setup') answer({}); break;
       case 'next': startHand(); break;
       case 'newmatch': st.menu = false; newMatch(st.rounds, st.guided); break;
       case 'menu': st.menu = true; render(); break;
@@ -2648,7 +2853,7 @@ const Game = (() => {
 
 // ===== App shell: storage, navigation, screens =====
 const STORE_KEY = 'joyluck_mj_v1';
-const APP_SETTINGS = { labels: true, coach: true, botLevel: 'normal', speed: 1 };
+const APP_SETTINGS = { labels: true, coach: true, botLevel: 'normal', speed: 1, showSetup: true };
 window.APP_SETTINGS = APP_SETTINGS;
 
 const Store = (() => {
@@ -2799,6 +3004,7 @@ const App = (() => {
     m.onclick = e => {
       const t = e.target.closest('button');
       if (!t) return;
+      if (t.dataset.throw) { const dd = m.querySelector('.dicedemo'); if (dd) dd.innerHTML = setupDemoHTML(rollDie(), rollDie()); return; }
       if (t.dataset.x || t.dataset.home) return go('learn');
       if (t.dataset.l) return go('lesson', t.dataset.l);
       if (t.dataset.pz) return go('puzzle', { type: t.dataset.pz });
@@ -2979,7 +3185,17 @@ const App = (() => {
         <div class="panel"><table class="pay"><tr><td>Exposed Kong (immediate)</td><td>each pays 2</td></tr><tr><td>Concealed Kong (immediate)</td><td>each pays 4</td></tr><tr><td>Flower Bite, your number</td><td>all others pay 1</td></tr><tr><td>Flower Bite, other number</td><td>that seat pays 1</td></tr><tr><td>Hidden Bite (opening hand)</td><td>payers pay 2</td></tr><tr><td>Wrong Win Penalty</td><td>32 to every player</td></tr><tr><td>Letting off a Cannon (Pao)</td><td>shooter pays for all</td></tr></table></div>
         <div class="panel"><h3>Chips (400 each)</h3><p>10 × 1 · 9 × 10 · 4 × 50 · 1 × 100</p></div>`;
     } else if (sub === 'table') {
-      html = `<div class="panel"><h3>Setup</h3><ul><li>Draw winds and throw dice: highest picks first. East is the dealer.</li><li>18 pairs per wall. East throws dice; count anti-clockwise: E 1,5,9 · S 2,6,10 · W 3,7,11 · N 4,8,12.</li><li>Break counting from the right of that player. Pick tiles clockwise.</li><li>13 tiles each, East 14. Replace flowers from the flower wall before play.</li><li>Play is anti-clockwise. Upper player = left, Lower = right.</li></ul></div>
+      html = `<div class="panel"><h3>Setting up</h3><ol class="steps">
+          <li><b>Build:</b> tiles face down and mixed. Each player lines up 18 tiles and puts 18 more on top: <b>18 pairs</b>.</li>
+          <li><b>Seats:</b> everyone throws the two dice in turn. <b>Highest is East</b> (dealer). South on East's right, West opposite, North on East's left. <span class="muted">(Rule book: draw 東南西北 face down, highest throw picks first.)</span></li>
+          <li><b>East and West add a pair:</b> 19 pairs each. South and North keep 18.</li>
+          <li><b>East throws both dice.</b> Count anti-clockwise from East: <b>E</b> 1, 5, 9 · <b>S</b> 2, 6, 10 · <b>W</b> 3, 7, 11 · <b>N</b> 4, 8, 12.</li>
+          <li><b>Break:</b> on that wall, count the dice number in pairs from the player's <b>right</b>. Lift that pair onto the one before it. The pairs before the gap are the <b>flower wall</b>.</li>
+          <li><b>Deal</b> from the gap, taking tiles <b>clockwise</b>. East, South, West, North take 4 tiles at a time, three times round, then 1 each. East takes 1 extra: <b>East 14, others 13</b>.</li>
+          <li><b>Flowers:</b> everyone puts out Flowers and replaces them from the flower wall before play.</li>
+          <li><b>East discards first.</b> Play moves anti-clockwise; tiles are taken from the wall clockwise. Upper player = left, Lower = right.</li></ol>
+        ${wallSVG({ seatAt: [0, 1, 2, 3], labels: SEAT_NAMES, brokenPos: 1, n: 6, dice: [4, 2] })}${breakStripSVG(6, "South's")}${WALL_LEGEND}
+        <p class="muted center">Example: East throws 6, so South's wall breaks at the 6th pair.</p></div>
         <div class="panel"><h3>Calling</h3><ul><li>Chow only from your Upper player. Pong/Kong/Mahjong from anyone.</li><li>Mahjong beats Pong/Kong, which beats Chow. If two players call Mahjong, the next in turn wins.</li><li>You may call even after the next player drew, if they haven't discarded. They put the tile back.</li></ul></div>
         <div class="panel"><h3>Penalties</h3><ul><li><b>Dead hand</b>: too many/few tiles. Play on, but you cannot Mahjong.</li><li><b>Wrong Win</b>: incomplete hand exposed, pay 32 to everyone.</li><li><b>Robbing a Kong</b>: +1 Double.</li><li><b>Pao</b>: throwing the tile that completes an obvious special hand (3rd Dragon, 4th Wind, any honor to all-honors, terminal to all-terminals, same suit to one-suit). You pay for everyone.</li></ul></div>
         <div class="panel"><h3>Golden Rule (All Chows)</h3><p>To win All Chows / Spoiled All Chows on a discard you need <b>2 calling tiles</b>. A unique tile (edge, middle or single eye wait) only counts if self-drawn. Eyes can't be Dragon, Seat or Table wind.</p></div>`;
