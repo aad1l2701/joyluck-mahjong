@@ -926,7 +926,7 @@ const payFull = d => Math.pow(2, Math.max(1, Math.min(LIMIT, d)));
 
 // ===== Setting up the table: walls, dice, breaking the wall, the flower wall =====
 // Follows the rule book (page 3) plus how the Joyluck table does it in practice:
-//  - each wall is 18 pairs; East and West add one more pair (19) once the winds are known
+//  - each wall is 18 pairs; the 4 tiles left over go as a pair each to East and West (19); they play as normal tiles
 //  - East throws both dice; count anti-clockwise from East (E 1,5,9 · S 2,6,10 · W 3,7,11 · N 4,8,12)
 //  - on that wall count the total in pairs from the player's right; lift that pair onto the one before it
 //  - the pairs before the gap are the flower wall; the deal starts at the gap and goes clockwise
@@ -1130,7 +1130,7 @@ const LESSONS = [
         <p><b>Play moves anti-clockwise</b>: East → South → West → North.</p>
         <p>Your <b>Upper player</b> (who discards to you) is on your <b>left</b>. Your <b>Lower player</b> is on your <b>right</b>.</p>` },
       { title: '3. East and West add a pair', html: `
-        <p>Once everyone knows their wind, <b>East and West each add one more pair</b> (2 tiles) to their wall.</p>
+        <p>After everyone has built 18 pairs, there are <b>4 tiles left over</b> in the middle. Instead of giving one to each player, <b>East and West each take a pair</b> (2 tiles) and add it to their wall.</p><p>They can be any tiles and play as normal tiles.</p>
         <table class="mini"><tr><td><b>East</b></td><td>19 pairs</td></tr><tr><td><b>South</b></td><td>18 pairs</td></tr><tr><td><b>West</b></td><td>19 pairs</td></tr><tr><td><b>North</b></td><td>18 pairs</td></tr></table>
         ${wallSVG({ seatAt: [0, 1, 2, 3], labels: SEAT_NAMES })}` },
       { title: '4. East throws the dice', html: `
@@ -1160,7 +1160,7 @@ const LESSONS = [
     ],
     quiz: [
       { q: 'Who is the dealer?', options: ['Whoever threw the highest dice', 'East Wind', 'North Wind', 'The youngest player'], answer: 1, explain: 'East Wind is always the dealer. At the start, the highest dice throw becomes East.' },
-      { q: 'Which players build 19 pairs?', options: ['Everyone', 'East and West', 'South and North', 'Only East'], answer: 1, explain: 'Everyone starts with 18 pairs. Once the winds are known, East and West each add one more pair.' },
+      { q: 'Which players build 19 pairs?', options: ['Everyone', 'East and West', 'South and North', 'Only East'], answer: 1, explain: 'Everyone starts with 18 pairs. Once the winds are known, East and West each add a pair from the 4 tiles left over.' },
       { q: 'East throws a 7. Whose wall is broken?', options: ['East', 'South', 'West', 'North'], answer: 2, explain: 'Count anti-clockwise from East: West = 3, 7, 11.' },
       { q: 'East throws a 6 and it lands on South. What happens on South\'s wall?', options: ['Lift the 6th pair onto the 5th pair', 'Lift the 5th pair onto the 6th pair', 'Just break after the 6th pair', 'Take the 6th pair for East'], answer: 0, explain: 'Count 6 pairs from South\'s right and lift the 6th onto the 5th. Pairs 1–5 are the flower wall; the deal starts at the gap.' },
       { q: 'What is the flower wall for?', options: ['Replacement tiles for Flowers and Kongs', 'The last tiles of the game', 'East\'s extra tile', 'Tiles nobody may touch'], answer: 0, explain: 'When you put out a Flower or declare a Kong, your replacement tile comes from the flower wall.' },
@@ -2102,7 +2102,7 @@ const Game = (() => {
       ${first ? `<h3>Throwing for seats</h3>
         <div class="rolls">${order.map((p, i) => `<span class="${i ? '' : 'top'}">${nm(p)}</span>${diceHTML(...st.seatRolls[p])}<b>${tot(st.seatRolls[p])}</b>`).join('')}</div>
         <p>${nm(st.dealer)} threw highest. ${east} <b>East</b>, the dealer.</p>
-        <p class="muted">Everyone built 18 pairs. East and West now add one more pair each (19).</p>`
+        <p class="muted">Everyone built 18 pairs. The 4 tiles left over go as a pair each to East and West (19).</p>`
         : `<p>${east} <b>East</b> (dealer) this hand.</p>`}
       <h3>Breaking the wall</h3>
       ${wallSVG({ seatAt: [0, 1, 2, 3].map(seatOf), labels: [0, 1, 2, 3].map(nm), brokenPos: bp, n, dice: [a, b] })}
@@ -3188,7 +3188,7 @@ const App = (() => {
       html = `<div class="panel"><h3>Setting up</h3><ol class="steps">
           <li><b>Build:</b> tiles face down and mixed. Each player lines up 18 tiles and puts 18 more on top: <b>18 pairs</b>.</li>
           <li><b>Seats:</b> everyone throws the two dice in turn. <b>Highest is East</b> (dealer). South on East's right, West opposite, North on East's left. <span class="muted">(Rule book: draw 東南西北 face down, highest throw picks first.)</span></li>
-          <li><b>East and West add a pair:</b> 19 pairs each. South and North keep 18.</li>
+          <li><b>East and West add a pair:</b> the 4 tiles left over go as a pair each to East and West (19 pairs). South and North keep 18. They play as normal tiles.</li>
           <li><b>East throws both dice.</b> Count anti-clockwise from East: <b>E</b> 1, 5, 9 · <b>S</b> 2, 6, 10 · <b>W</b> 3, 7, 11 · <b>N</b> 4, 8, 12.</li>
           <li><b>Break:</b> on that wall, count the dice number in pairs from the player's <b>right</b>. Lift that pair onto the one before it. The pairs before the gap are the <b>flower wall</b>.</li>
           <li><b>Deal</b> from the gap, taking tiles <b>clockwise</b>. East, South, West, North take 4 tiles at a time, three times round, then 1 each. East takes 1 extra: <b>East 14, others 13</b>.</li>
