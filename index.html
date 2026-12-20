@@ -405,6 +405,8 @@ nav.tabs button.on svg { stroke-width: 2.3; }
 .wallsvg { flex: none; aspect-ratio: 1 / 1; height: auto; }
 .stripsvg { flex: none; aspect-ratio: 320 / 96; height: auto; }
 .setupsheet > * { flex-shrink: 0; }
+.minb { background: var(--gold); color: #2e1d00; font-weight: 800; font-size: 12px; padding: 2px 8px; border-radius: 999px; }
+.minpick .seg { margin: 4px 0 6px; } .minpick p { margin: 4px 0 0; font-size: 14px; }
 
 </style>
 <link rel="manifest" href="manifest.webmanifest">
@@ -924,6 +926,13 @@ function winPayments(doubles, winner, shooter, pao) {
 }
 const payFull = d => Math.pow(2, Math.max(1, Math.min(LIMIT, d)));
 
+// ===== House rule: minimum Doubles to call Mahjong =====
+// The rule book has no minimum (a 0-Double Chicken Hand can win). Many tables play "3 Doubles to win"
+// or "4 Doubles to win". Every Double the rule book counts towards the total counts, flowers included.
+const minDoubles = () => (typeof APP_SETTINGS !== 'undefined' && +APP_SETTINGS.minDoubles) || 0;
+const meetsMin = r => !!r && r.valid && r.doubles >= minDoubles();
+const minLabel = (n = minDoubles()) => (n ? `${n} Doubles to win` : 'No minimum (rule book)');
+
 // ===== Setting up the table: walls, dice, breaking the wall, the flower wall =====
 // Follows the rule book (page 3) plus how the Joyluck table does it in practice:
 //  - each wall is 18 pairs; the 4 tiles left over go as a pair each to East and West (19); they play as normal tiles
@@ -1150,8 +1159,12 @@ const LESSONS = [
         <p>Players take turns <b>anti-clockwise</b>: East first, then South, West, North.</p>
         <ul class="steps"><li>Each player takes <b>4 tiles</b> (2 pairs) at a time.</li><li>Three times round: <b>12 tiles each</b>.</li><li>Then <b>1 tile each</b>, and East takes <b>1 extra</b>.</li></ul>
         ${rule('Everyone ends with <b>13 tiles</b>, except <b>East with 14</b>.')}` },
-      { title: '7. Flowers, then East starts', html: `
-        <p>Before play starts, everyone puts out their <b>Flowers</b> and takes replacements from the <b>flower wall</b>, until nobody has a Flower in their hand.</p>
+      { title: '7. "Let\'s rack it!"', html: `
+        <p>When the deal is done, East calls <b>"Let's rack it!"</b> Now everyone can open their tiles, stand them on the rack and see what they've got.</p>
+        <p>Anyone with <b>Flowers</b> (in some sets also animals like the cat, mouse and rooster) puts them out face up for everyone to see.</p>
+        <p>Your hand is now short. With 2 Flowers out of 13 tiles, only <b>11</b> are left on your rack.</p>
+        ${rule('<b>East</b> takes replacements from the <b>flower wall</b> and gives each player the tiles they need, so everyone is back to <b>13</b> (East <b>14</b>). A new Flower is put out and replaced again.')}` },
+      { title: '8. East starts', html: `
         <p><b>East begins</b> by discarding one tile. East doesn't draw first, because they already have 14.</p>
         <p>From then on, <b>play moves anti-clockwise</b> and tiles are taken from the wall <b>clockwise</b>.</p>` },
       { title: 'Chips: 400 each', html: `
@@ -1163,6 +1176,7 @@ const LESSONS = [
       { q: 'Which players build 19 pairs?', options: ['Everyone', 'East and West', 'South and North', 'Only East'], answer: 1, explain: 'Everyone starts with 18 pairs. Once the winds are known, East and West each add a pair from the 4 tiles left over.' },
       { q: 'East throws a 7. Whose wall is broken?', options: ['East', 'South', 'West', 'North'], answer: 2, explain: 'Count anti-clockwise from East: West = 3, 7, 11.' },
       { q: 'East throws a 6 and it lands on South. What happens on South\'s wall?', options: ['Lift the 6th pair onto the 5th pair', 'Lift the 5th pair onto the 6th pair', 'Just break after the 6th pair', 'Take the 6th pair for East'], answer: 0, explain: 'Count 6 pairs from South\'s right and lift the 6th onto the 5th. Pairs 1–5 are the flower wall; the deal starts at the gap.' },
+      { q: 'After "Let\'s rack it!" you put out 2 Flowers. How many tiles do you get from the flower wall?', options: ['0: play on with 11', '2: back to 13', '1: back to 12'], answer: 1, explain: 'East gives you 2 replacements from the flower wall, so you are back to 13 (East to 14).' },
       { q: 'What is the flower wall for?', options: ['Replacement tiles for Flowers and Kongs', 'The last tiles of the game', 'East\'s extra tile', 'Tiles nobody may touch'], answer: 0, explain: 'When you put out a Flower or declare a Kong, your replacement tile comes from the flower wall.' },
       { q: 'At the deal, how many tiles does each player take at a time (the first three rounds)?', options: ['1', '2', '4', '13'], answer: 2, explain: '4 tiles (2 pairs) at a time, three times round, then 1 each. East takes 1 extra.' },
       { q: 'How many tiles does East start with?', options: ['13', '14', '16', '18'], answer: 1, explain: 'East takes 14 and begins by discarding. Everyone else takes 13.' },
@@ -1247,12 +1261,18 @@ const LESSONS = [
       { title: 'Instant payouts & penalties', html: `
         <table class="pay"><tr><td>Exposed Kong</td><td>others pay <b>2</b></td></tr><tr><td>Concealed Kong</td><td>others pay <b>4</b></td></tr><tr><td>Flower Bite</td><td><b>1</b> (Hidden Bite: <b>2</b>)</td></tr><tr><td><b>Wrong Win</b></td><td>you pay <b>32 to every player</b></td></tr></table>
         ${warn('<b>Wrong Win Penalty</b>: if you expose your hand and it is incomplete, you pay 32 units to everyone. Check before you shout Mahjong!')}` },
+      { title: 'House rule: Doubles needed to win', html: `
+        <p>The rule book has <b>no minimum</b>: any complete hand can win, even a Chicken Hand with 0 Doubles.</p>
+        <p>Many tables make it harder: you may only call Mahjong if your hand is worth <b>at least 3 Doubles</b>, or <b>at least 4</b>. Every Double counts, including your Flowers.</p>
+        ${rule('A complete hand below the minimum <b>can\'t be called</b>. Keep playing and build it up.')}
+        ${tip('Agree the minimum before you play. In this app, set it on the Play screen; the coach and the computer players follow it.')}` },
     ],
     quiz: [
       { q: 'You win with 3 Doubles off West\'s discard. How much does West pay?', options: ['4', '8', '16', '24'], answer: 1, explain: 'Shooter pays 2³ = 8.' },
       { q: '…and how much do the other two each pay?', options: ['2', '4', '8'], answer: 1, explain: 'Others pay half: 4 each. You collect 8 + 4 + 4 = 16.' },
       { q: 'You self-draw a 4-Double hand. How much does each player pay?', options: ['8', '16', '32'], answer: 1, explain: 'Self-drawn: all pay the full price, 2⁴ = 16 each (48 total).' },
       { q: 'You hold a hand worth 9 Doubles. What do you get paid as?', options: ['9 Doubles', '7 Doubles (the limit)', '6 Doubles'], answer: 1, explain: 'The Joyluck limit is 7 Doubles.' },
+      { q: 'Your table plays 3 Doubles to win. Your hand is complete and worth 2 Doubles. What do you do?', options: ['Call Mahjong anyway', 'Keep playing and build more Doubles', 'Pay a penalty'], answer: 1, explain: 'Below the minimum you can\'t call Mahjong. Keep going: a Pong of Dragons, your own Flower or a Flush can lift it to 3.' },
     ],
   },
   {
@@ -1607,6 +1627,31 @@ function numberOptions(ans, lo, hi, n = 4) {
 }
 
 // ---------- puzzle types ----------
+// A random complete hand with its score and the puzzle picture (seat, how it was won, flowers, sets)
+function randomScoredHand() {
+  const weights = ['mixed', 'mixed', 'allchow', 'allchow', 'allpong', 'half', 'half', 'full', 'dragons1', 'dragons1', 'little3', 'sevenpairs', 'chicken', 'terminals', 'pinghuFull', 'little4'];
+  for (let a = 0; a < 80; a++) {
+    const kind = pick(weights);
+    const h = tryBuild(HAND_KINDS[kind]);
+    if (!h) continue;
+    const ctx = randomContext();
+    const nFl = pick([0, 0, 0, 1, 1, 2]);
+    const flowers = shuffle([...Array(8).keys()].map(i => 34 + i)).slice(0, nFl);
+    let exposed = [];
+    if (!h.pairs && Math.random() < 0.5) exposed = shuffle([0, 1, 2, 3]).slice(0, 1 + rnd(2));
+    const melds = exposed.map(i => ({ ...h.sets[i], concealed: false }));
+    const concealedSets = h.sets.filter((_, i) => !exposed.includes(i));
+    const conc = h.pairs ? handTiles(h) : [...concealedSets.flatMap(setTiles), h.eye, h.eye];
+    const win = pick(conc);
+    const selfDraw = Math.random() < 0.4;
+    const r = scoreHand({ hand: conc, melds, flowers, seat: ctx.seat, table: ctx.table, winTile: win, selfDraw, ctx: {} });
+    if (!r.valid) continue;
+    const body = `<div class="ctx">${seatText(ctx)}<br>${selfDraw ? 'Won by <b>self-draw</b>' : 'Won on a <b>discard</b>'} with the <b>${tileName(win)}</b><br>Flowers: ${flowers.length ? tilesHTML(flowers, { size: 'xs' }) : '<b>none</b>'}</div><div class="center wrap">${groupsHTML(h, exposed)}</div>`;
+    return { r, body };
+  }
+  return null;
+}
+
 const PUZZLE_TYPES = {
   tilename: {
     title: 'Name That Tile', icon: '🀄', rating: 600, lesson: 'tiles', desc: 'Learn every tile by sight',
@@ -1766,30 +1811,26 @@ const PUZZLE_TYPES = {
   doubles: {
     title: 'Count the Doubles', icon: '🧮', rating: 1150, lesson: 'one', desc: 'Score real hands like at the table',
     gen() {
-      const weights = ['mixed', 'mixed', 'allchow', 'allchow', 'allpong', 'half', 'half', 'full', 'dragons1', 'dragons1', 'little3', 'sevenpairs', 'chicken', 'terminals', 'pinghuFull', 'little4'];
-      for (let a = 0; a < 80; a++) {
-        const kind = pick(weights);
-        const h = tryBuild(HAND_KINDS[kind]);
-        if (!h) continue;
-        const ctx = randomContext();
-        const nFl = pick([0, 0, 0, 1, 1, 2]);
-        const flowers = shuffle([...Array(8).keys()].map(i => 34 + i)).slice(0, nFl);
-        let exposed = [];
-        if (!h.pairs && Math.random() < 0.5) exposed = shuffle([0, 1, 2, 3]).slice(0, 1 + rnd(2));
-        const melds = exposed.map(i => ({ ...h.sets[i], concealed: false }));
-        const concealedSets = h.sets.filter((_, i) => !exposed.includes(i));
-        const conc = h.pairs ? handTiles(h) : [...concealedSets.flatMap(setTiles), h.eye, h.eye];
-        const win = pick(conc);
-        const selfDraw = Math.random() < 0.4;
-        const r = scoreHand({ hand: conc, melds, flowers, seat: ctx.seat, table: ctx.table, winTile: win, selfDraw, ctx: {} });
-        if (!r.valid) continue;
-        const { options, answer } = numberOptions(r.doubles, 0, 7);
-        return {
-          kind: 'choice', prompt: 'How many Doubles is this winning hand worth?',
-          body: `<div class="ctx">${seatText(ctx)}<br>${selfDraw ? 'Won by <b>self-draw</b>' : 'Won on a <b>discard</b>'} with the <b>${tileName(win)}</b><br>Flowers: ${flowers.length ? tilesHTML(flowers, { size: 'xs' }) : '<b>none</b>'}</div><div class="center wrap">${groupsHTML(h, exposed)}</div>`,
-          options, answer, explain: scoreBreakdownHTML(r),
-        };
-      }
+      const s = randomScoredHand();
+      if (!s) return null;
+      const { options, answer } = numberOptions(s.r.doubles, 0, 7);
+      return { kind: 'choice', prompt: 'How many Doubles is this winning hand worth?', body: s.body, options, answer, explain: scoreBreakdownHTML(s.r) };
+    },
+  },
+  enough: {
+    title: 'Enough to Win?', icon: '🚦', rating: 1200, lesson: 'pay', desc: 'Does the hand reach your table\'s minimum?',
+    gen() {
+      const need = minDoubles() || pick([3, 4]);
+      const wantYes = Math.random() < 0.5;
+      let s = null;
+      for (let a = 0; a < 25; a++) { s = randomScoredHand(); if (s && (s.r.doubles >= need) === wantYes) break; }
+      if (!s) return null;
+      const yes = s.r.doubles >= need;
+      return {
+        kind: 'choice', prompt: `This table plays <b>${need} Doubles to win</b>. Can you call Mahjong with this hand?`, body: s.body,
+        options: ['Yes, Mahjong!', 'No, keep playing'], answer: yes ? 0 : 1,
+        explain: `${yes ? 'Yes' : 'No'}: it's worth <b>${s.r.doubles} Double${s.r.doubles === 1 ? '' : 's'}</b>, ${yes ? 'which reaches' : 'below'} the ${need} needed.${scoreBreakdownHTML(s.r)}`,
+      };
     },
   },
   waits: {
@@ -1930,7 +1971,17 @@ const Coach = (() => {
     parts.push(`<div class="cv-head">Throw ${tileHTML(b.tile, { size: 'sm' })} ${tn(b.tile)}</div>`);
     const rs = tileReasons(b.tile, ctx);
     parts.push(`<p><b>Why:</b> ${rs.join('. ')}.</p>`);
-    if (b.shanten === 0) {
+    if (ctx.valueNote) parts.push(`<p class="cv-cmp">💰 ${ctx.valueNote}</p>`);
+    if (ctx.shortWin) parts.unshift(`<p class="cv-warn">Your hand is complete, but it's only worth <b>${ctx.shortWin.doubles} Double${ctx.shortWin.doubles === 1 ? '' : 's'}</b> and this table needs <b>${ctx.need}</b>. You can't call Mahjong with it, so keep building.</p>`);
+    if (b.shanten === 0 && b.worth) {
+      const w = b.worth;
+      if (w.ok.length || w.selfOnly.length) {
+        parts.push(`<p>That makes you <b>ready</b>! At a ${ctx.need}-Double table you can win with ${w.ok.length ? tx(w.ok) : ''}${w.selfOnly.length ? `${w.ok.length ? ', and ' : ''}${tx(w.selfOnly)} <b>only if you draw it yourself</b>` : ''}.</p>`);
+        if (w.short.length) parts.push(`<p class="cv-cmp">${tx(w.short)} would complete the hand too, but it wouldn't reach ${ctx.need} Doubles.</p>`);
+      } else {
+        parts.push(`<p>That makes you ready, but <b>none</b> of your winning tiles reach ${ctx.need} Doubles. You'll need to change the hand to score more (see the plan below).</p>`);
+      }
+    } else if (b.shanten === 0) {
       parts.push(`<p>That makes you <b>ready</b>! You'll win with ${tx(b.tiles)} (${b.count} copies still unseen).</p>`);
     } else {
       parts.push(`<p>After it you'll be ${away(b.shanten)}, and <b>${b.count}</b> unseen tiles move you forward: ${tx(b.tiles)}</p>`);
@@ -1941,8 +1992,17 @@ const Coach = (() => {
     if (kept != null) parts.push(`<p class="cv-cmp">I'm keeping ${tn(kept)} even though it looks lonely, because it can earn you a Double.</p>`);
     for (const d of dangers(b.tile, ctx)) parts.push(`<p class="cv-warn">⚠️ ${d}</p>`);
     const plan = planTips(ctx);
-    if (plan.length) parts.push(`<p class="cv-plan">🎯 <b>Plan:</b> ${plan.join(' ')}</p>`);
+    if (ctx.need) {
+      const now = handDoublesNow(ctx);
+      parts.push(`<p class="cv-plan">🎯 <b>This table needs ${ctx.need} Doubles to win.</b> ${now ? `You already have about ${now} (${now === 1 ? 'a flower or honor pong' : 'flowers and honor pongs'}). ` : ''}${plan.length ? plan.join(' ') : 'Ways to get there: a <b>Flush</b> (one suit, 2–3 Doubles), <b>Pongs</b> of Dragons or your own Wind (1 each), <b>All Pongs</b> (2), your own Flowers (1 each), or <b>Ping Hu</b> (4).'}</p>`);
+    } else if (plan.length) parts.push(`<p class="cv-plan">🎯 <b>Plan:</b> ${plan.join(' ')}</p>`);
     return parts.join('');
+  }
+  // Rough count of Doubles already locked in: own flowers and exposed value-honor pongs/kongs
+  function handDoublesNow(ctx) {
+    const own = ctx.flowers.filter(f => flowerNum(f) === ctx.seat + 1).length;
+    const pongs = ctx.melds.filter(m => m.type !== 'chow' && m.tile >= 27 && isValueHonor(m.tile, ctx)).length;
+    return own + pongs;
   }
 
   // Explanation when the player picks something other than the coach's choice
@@ -1954,6 +2014,7 @@ const Coach = (() => {
     else if (mine) s = `Throwing ${tn(tile)} leaves <b>${mine.count}</b> useful tiles. ${tn(b.tile)} leaves <b>${b.count}</b>.`;
     else s = '';
     if (isValueHonor(tile, ctx) && toCounts(ctx.hand)[tile] >= 1) s += ` Also, ${tileName(tile)} could earn you a Double.`;
+    if (ctx.need && mine && mine.pot != null && b.pot - mine.pot > 0.4) s += ` It also leaves a hand worth only about ${Math.round(mine.pot)} Doubles instead of ${Math.round(b.pot)}, and this table needs ${ctx.need}.`;
     const d = dangers(tile, ctx);
     if (d.length) s += ` ⚠️ ${d[0]}`;
     return `${s} Better: ${tn(b.tile)}, because ${why}.`;
@@ -2075,7 +2136,9 @@ const Game = (() => {
       const p = (st.dealer + k) % 4;
       P(p).hand = st.wall.splice(0, p === st.dealer ? 14 : 13);
     }
-    // flowers from the deal
+    // "Let's rack it!": everyone opens their tiles and puts out Flowers.
+    // East then takes replacements from the flower wall for each player, back up to 13 (East 14).
+    const outs = [];
     for (let k = 0; k < 4; k++) {
       const p = (st.dealer + k) % 4, pl = P(p);
       let fl;
@@ -2084,12 +2147,14 @@ const Game = (() => {
         pl.flowers.push(...fl);
         for (let i = 0; i < fl.length; i++) pl.hand.push(st.wall.pop());
       }
+      if (pl.flowers.length) outs.push(`${p === 0 ? 'You' : pl.name} ${pl.flowers.length}`);
       checkBites(p, true);
     }
+    const rack = `${st.dealer === 0 ? 'You call' : `${P(st.dealer).name} calls`} "Let's rack it!" ${outs.length ? `Flowers out: ${outs.join(', ')}. East gave replacements from the flower wall.` : 'Nobody had a Flower.'}`;
     sortHands();
+    if (APP_SETTINGS.showSetup === false) { st.msg += ' ' + rack; render(); return loop(tk); }
     render();
-    if (APP_SETTINGS.showSetup === false) return loop(tk);
-    waitHuman({ kind: 'setup' }).then(() => { if (alive(tk)) loop(tk); });
+    waitHuman({ kind: 'setup' }).then(() => { if (alive(tk)) { st.msg = rack; render(); loop(tk); } });
   }
   function setupSheet() {
     const [a, b] = st.breakDice, n = a + b, bp = [0, 1, 2, 3].find(q => seatOf(q) === diceWall(n));
@@ -2109,7 +2174,8 @@ const Game = (() => {
       ${breakStripSVG(n, bp === 0 ? "Your" : nm(bp) + "'s")}
       ${WALL_LEGEND}
       <p class="demo-say">${breakText(a, b, () => bp === 0 ? 'your' : `${nm(bp)}'s`)}</p>
-      <p class="demo-say">Then East, South, West and North take <b>4 tiles at a time</b>, three times round, then 1 each. East takes 1 extra. Flowers are replaced from the flower wall.</p>
+      <p class="demo-say">Then East, South, West and North take <b>4 tiles at a time</b>, three times round, then 1 each. East takes 1 extra: <b>East 14, others 13</b>.</p>
+      <p class="demo-say">East calls <b>"Let's rack it!"</b> Everyone opens their tiles and puts out any Flowers. East then takes replacements from the flower wall for each player, so everyone is back to 13 (East 14).</p>
       <label class="row"><input type="checkbox" data-set="showSetup" ${APP_SETTINGS.showSetup !== false ? 'checked' : ''}> Show this before every hand</label>
       <button class="btn primary big" data-act="dealgo">Deal the tiles</button></div></div>`;
   }
@@ -2154,6 +2220,59 @@ const Game = (() => {
     const pl = P(p);
     const hand = selfDraw ? pl.hand.slice() : [...pl.hand, winTile];
     return scoreHand({ hand, melds: pl.melds, flowers: pl.flowers, seat: seatOf(p), table: st.table, winTile, selfDraw, ctx });
+  }
+  // A complete hand's score (or null if not complete). Whether it can be called depends on the table's minimum.
+  function winResult(p, winTile, selfDraw, ctx) {
+    if (!canWinWith(p, selfDraw ? null : winTile)) return null;
+    return scoreFor(p, winTile, selfDraw, ctx);
+  }
+  // For a ready hand (13 tiles): which waiting tiles score enough to call, on a discard or only by self-draw
+  function waitsWorth(p, hand, waits) {
+    const pl = P(p), out = { ok: [], selfOnly: [], short: [] };
+    for (const t of waits) {
+      const base = { hand: [...hand, t], melds: pl.melds, flowers: pl.flowers, seat: seatOf(p), table: st.table, winTile: t, ctx: {} };
+      if (meetsMin(scoreHand({ ...base, selfDraw: false }))) out.ok.push(t);
+      else if (meetsMin(scoreHand({ ...base, selfDraw: true }))) out.selfOnly.push(t);
+      else out.short.push(t);
+    }
+    return out;
+  }
+  // Rough estimate of how many Doubles a hand can still make (used when the table has a minimum to win).
+  // Counts sure things (own flowers, honor pongs) plus the best plan in reach (Flush, All Pongs or Ping Hu).
+  function potentialDoubles(p, hand, extraMelds = []) {
+    const pl = P(p), seat = seatOf(p), melds = [...pl.melds, ...extraMelds];
+    const all = [...hand, ...melds.flatMap(setTiles)], c = toCounts(hand);
+    const valT = t => isDragon(t) || t === 27 + seat || t === 27 + st.table;
+    let sure = pl.flowers.filter(f => flowerNum(f) === seat + 1).length;
+    for (const m of melds) if (m.type !== 'chow' && m.tile >= 27) sure += (m.tile === 27 + seat ? 1 : 0) + (m.tile === 27 + st.table ? 1 : 0) + (isDragon(m.tile) ? 1 : 0);
+    for (let t = 27; t < 34; t++) if (valT(t)) sure += c[t] >= 3 ? 1 : c[t] === 2 ? 0.5 : 0;
+    const cnt = [0, 1, 2].map(s => all.filter(t => t < 27 && suitOf(t) === s).length);
+    const best = cnt.indexOf(Math.max(...cnt)), off = cnt[0] + cnt[1] + cnt[2] - cnt[best], hon = all.filter(t => t >= 27).length;
+    let flush = 0;
+    if (!melds.some(m => m.tile < 27 && suitOf(m.tile) !== best)) { const f = hon ? 2 : 3; flush = off === 0 ? f : off <= 2 ? f * 0.6 : off <= 4 ? f * 0.3 : 0; }
+    const trips = melds.filter(m => m.type !== 'chow').length + c.filter(v => v >= 3).length, pairs = c.filter(v => v === 2).length;
+    const pongs = melds.some(m => m.type === 'chow') ? 0 : trips + pairs >= 5 ? 2 : trips + pairs >= 4 ? 1.2 : 0;
+    const ping = !pl.flowers.length && hon === 0 && melds.every(m => m.type === 'chow') ? 2.5 : 0;
+    return sure + Math.max(flush, pongs, ping);
+  }
+  // How good a discard is at a table with a minimum: speed, but not at the cost of falling short on Doubles
+  function valueUtility(o, pot, need) { return -o.shanten * 2 + Math.log(1 + o.count) * 0.6 - Math.max(0, need - pot) * 1.6; }
+  function rankByValue(p, opts, need) {
+    const pl = P(p);
+    for (const o of opts) {
+      const h = pl.hand.slice(); h.splice(h.indexOf(o.tile), 1);
+      o.pot = potentialDoubles(p, h);
+      o.u = o.okCount != null ? (o.okCount > 0 ? Math.log(1 + o.okCount) * 0.6 + 0.5 : -2 + Math.log(1 + o.count) * 0.6 - Math.max(0, need - o.pot) * 1.6) : valueUtility(o, o.pot, need);
+    }
+    return opts.slice().sort((a, b) => b.u - a.u);
+  }
+  // The suit worth chasing for a Flush (more Doubles), if the hand leans that way
+  function flushSuit(p) {
+    const pl = P(p), tiles = [...pl.hand, ...pl.melds.flatMap(setTiles)];
+    const cnt = [0, 1, 2].map(s => tiles.filter(t => t < 27 && suitOf(t) === s).length);
+    const best = cnt.indexOf(Math.max(...cnt));
+    if (pl.melds.some(m => m.tile < 27 && suitOf(m.tile) !== best)) return null;
+    return cnt[best] + tiles.filter(t => t >= 27).length >= 8 ? best : null;
   }
   function kongOptions(p) {
     const pl = P(p), c = toCounts(pl.hand), out = [];
@@ -2226,7 +2345,9 @@ const Game = (() => {
         kongOnKong: !!drawInfo.kongRep && P(p).kongChain >= 2,
       };
       if (drawInfo.claimed) { winCtx.kongReplacement = !!drawInfo.kongRep; }
-      const canWin = !drawInfo.claimedNoDraw && canWinWith(p);
+      const winR = drawInfo.claimedNoDraw ? null : winResult(p, P(p).lastDraw, true, winCtx);
+      const canWin = meetsMin(winR);
+      if (P(p).human) st.shortWin = winR && !canWin ? winR : null;
       const kongs = st.wall.length ? kongOptions(p) : [];
       let action;
       if (P(p).human) {
@@ -2314,7 +2435,8 @@ const Game = (() => {
   async function checkRob(p, tile, tk) {
     for (let k = 1; k < 4; k++) {
       const q = (p + k) % 4;
-      if (!canWinWith(q, tile)) continue;
+      const rr = winResult(q, tile, false, { robKong: true });
+      if (!meetsMin(rr)) continue;
       if (P(q).human) {
         st.msg = `${P(p).name} is adding ${tileName(tile)} to make a Kong…`;
         const a = await waitHuman({ kind: 'claim', tile, from: p, opts: { win: true, rob: true } });
@@ -2331,8 +2453,10 @@ const Game = (() => {
     for (let k = 1; k < 4; k++) {
       const q = (p + k) % 4, pl = P(q);
       const c = toCounts(pl.hand);
+      const wr = winResult(q, tile, false, { earthly: st.discardCount <= 4 && !st.claimHappened });
+      if (pl.human && wr && !meetsMin(wr) && st.guided) toast(`${tileName(tile)} completes your hand, but it's only ${wr.doubles} Double${wr.doubles === 1 ? '' : 's'}. This table needs ${minDoubles()}.`, 'bad');
       const o = {
-        win: canWinWith(q, tile),
+        win: meetsMin(wr),
         pong: c[tile] >= 2,
         kong: c[tile] >= 3 && st.wall.length > 0,
         chows: k === 1 ? chowOptions(q, tile) : [],
@@ -2357,18 +2481,25 @@ const Game = (() => {
 
   // ---------- bots ----------
   function tileValue(p, t, c) {
+    const need = minDoubles();   // with a minimum to win, Doubles matter more than speed
     if (t >= 27) {
       const special = isDragon(t) || t === 27 + seatOf(p) || t === 27 + st.table;
-      return (special ? 3 : 0) + (c[t] >= 2 ? 2 : 0);
+      return (special ? 3 + (need ? 1 : 0) : 0) + (c[t] >= 2 ? 2 + (need && special ? 2 : 0) : 0);
     }
     const n = numOf(t);
-    return n === 1 || n === 9 ? 1 : n === 2 || n === 8 ? 1.5 : 2;
+    let v = n === 1 || n === 9 ? 1 : n === 2 || n === 8 ? 1.5 : 2;
+    if (need) { const fs = flushSuit(p); if (fs != null && suitOf(t) === fs) v += 3; }
+    return v;
   }
   function botDiscard(p) {
     const pl = P(p);
     const opts = discardOptions(pl.hand, pl.melds.length, seenFor(p));
     const best = opts[0];
     const easy = APP_SETTINGS.botLevel === 'easy';
+    if (minDoubles()) {
+      const ranked = rankByValue(p, opts, minDoubles());
+      return (easy && Math.random() < 0.3 ? pick(ranked.slice(0, 3)) : ranked[0]).tile;
+    }
     let cands = opts.filter(o => o.shanten === best.shanten && o.count >= best.count * (easy ? 0.6 : 0.88));
     if (easy && Math.random() < 0.25) cands = opts.slice(0, Math.min(4, opts.length));
     const c = toCounts(pl.hand);
@@ -2394,17 +2525,20 @@ const Game = (() => {
     const valuable = isDragon(tile) || tile === 27 + seatOf(q) || tile === 27 + st.table;
     const hard = APP_SETTINGS.botLevel !== 'easy';
     if (o.kong && (valuable || Math.random() < 0.6)) return { type: 'kong' };
+    // with a minimum to win, only call if the hand can still reach it afterwards
+    const need = minDoubles(), pl = P(q);
+    const enough = (removed, meld) => { if (!need) return true; const h = pl.hand.slice(); removeTiles(h, removed); return potentialDoubles(q, h, [meld]) >= need - 0.5; };
     if (o.pong) {
       const after = bestAfterCall(q, [tile, tile]);
       if (valuable && after <= before) return { type: 'pong' };
-      if (after < before && Math.random() < (hard ? 0.75 : 0.5)) return { type: 'pong' };
+      if (after < before && enough([tile, tile], { type: 'pong', tile }) && Math.random() < (hard ? 0.75 : 0.5)) return { type: 'pong' };
     }
     if (o.chows.length) {
       let best = null;
       for (const s of o.chows) {
         const set = [s, s + 1, s + 2].filter(x => x !== tile);
         const after = bestAfterCall(q, set);
-        if (after < before && (!best || after < best.after)) best = { start: s, after };
+        if (after < before && enough(set, { type: 'chow', tile: s }) && (!best || after < best.after)) best = { start: s, after };
       }
       if (best && Math.random() < (hard ? 0.55 : 0.35)) return { type: 'chow', start: best.start };
     }
@@ -2416,7 +2550,8 @@ const Game = (() => {
     const pl = P(p);
     return {
       hand: pl.hand, melds: pl.melds, flowers: pl.flowers, seat: seatOf(p), table: st.table, wall: st.wall.length,
-      opts: st.coach ? st.coach.opts : [], keep: st.coach ? st.coach.keepTile : null,
+      need: minDoubles(), shortWin: p === 0 ? st.shortWin : null,
+      opts: st.coach ? st.coach.opts : [], keep: st.coach ? st.coach.keepTile : null, valueNote: st.coach ? st.coach.valueNote : '',
       opponents: [1, 2, 3].map(i => ({ name: P(i).name, melds: P(i).melds, discards: P(i).discards })),
     };
   }
@@ -2433,14 +2568,33 @@ const Game = (() => {
   function coachTurnRaw(p) {
     const pl = P(p);
     if (pl.hand.length % 3 !== 2) return null;
-    const raw = discardOptions(pl.hand, pl.melds.length, seenFor(p));
+    const seen = seenFor(p);
+    const raw = discardOptions(pl.hand, pl.melds.length, seen);
     // near-equal options: prefer throwing tiles that can't earn Doubles (keep dragons / own winds)
-    const b = raw[0], c = toCounts(pl.hand);
-    const top = raw.filter(o => o.shanten === b.shanten && o.count >= b.count * 0.88);
+    const b = raw[0], c = toCounts(pl.hand), need = minDoubles();
+    let top = raw.filter(o => o.shanten === b.shanten && o.count >= b.count * (need ? 0.7 : 0.88));
     top.sort((x, y) => tileValue(p, x.tile, c) - tileValue(p, y.tile, c) || y.count - x.count);
+    // With a minimum to win, a ready hand is only useful if its winning tiles score enough
+    if (need && b.shanten === 0) {
+      const ready = raw.filter(o => o.shanten === 0);
+      for (const o of ready) {
+        const h = pl.hand.slice(); h.splice(h.indexOf(o.tile), 1);
+        const hc = toCounts(h), live = t => Math.max(0, 4 - seen[t] - hc[t]);
+        o.worth = waitsWorth(p, h, o.tiles);
+        o.okCount = o.worth.ok.reduce((s, t) => s + live(t), 0) + 0.5 * o.worth.selfOnly.reduce((s, t) => s + live(t), 0);
+      }
+    }
+    let valueNote = '';
+    if (need) {
+      const ranked = rankByValue(p, raw, need), mu = ranked[0].u;
+      top = ranked.filter(o => o.u >= mu - 0.15);
+      const fast = raw[0], pick0 = ranked[0];
+      if (fast.tile !== pick0.tile && fast.pot < pick0.pot - 0.4) valueNote = `Throwing ${tileName(fast.tile)} would be a little quicker, but it leaves a hand worth only about ${Math.round(fast.pot)} Double${Math.round(fast.pot) === 1 ? '' : 's'}. ${tileName(pick0.tile)} keeps about ${Math.round(pick0.pot)}, and this table needs ${need}.`;
+      raw.sort((a, b) => b.u - a.u);
+    }
     const opts = [...top, ...raw.filter(o => !top.includes(o))];
     const val = t => t >= 27 && (isDragon(t) || t === 27 + seatOf(p) || t === 27 + st.table);
-    return { opts, top: new Set(top.map(o => o.tile)), keepTile: raw[0].tile !== opts[0].tile && val(raw[0].tile) ? raw[0].tile : null, keepNote: raw[0].tile !== opts[0].tile && val(raw[0].tile) ? `(keep ${tileName(raw[0].tile)}: it can earn you a Double)` : '' };
+    return { opts, valueNote, top: new Set(top.map(o => o.tile)), keepTile: raw[0].tile !== opts[0].tile && val(raw[0].tile) ? raw[0].tile : null, keepNote: raw[0].tile !== opts[0].tile && val(raw[0].tile) ? `(keep ${tileName(raw[0].tile)}: it can earn you a Double)` : '' };
   }
   function gradeHumanDiscard(tile, canWin) {
     if (!APP_SETTINGS.coach) return;
@@ -2451,6 +2605,11 @@ const Game = (() => {
     }
     if (!st.coach) return;
     let g = gradeDiscard(st.coach.opts, tile);
+    const b0 = st.coach.opts[0], mine0 = st.coach.opts.find(o => o.tile === tile);
+    if (b0.u != null && mine0) {   // table with a minimum: grade on speed AND Doubles
+      const gap = b0.u - mine0.u;
+      g = { mine: mine0, best: b0, ...(gap <= 0.15 ? { score: 1, label: 'Best' } : gap <= 0.6 ? { score: 0.75, label: 'Good' } : gap <= 1.4 ? { score: 0.4, label: 'Inaccuracy' } : { score: 0, label: 'Mistake' }) };
+    }
     if (st.coach.top.has(tile)) g = { ...g, score: 1, label: 'Best' };
     else if (g.label === 'Best') g = { ...g, score: 0.75, label: 'Good' };
     st.handStats.n++;
@@ -2631,7 +2790,7 @@ const Game = (() => {
       const lab = st.feedback ? `<div class="cb-fb">${(st.feedback.match(/^<b[^>]*>.*?<\/b>/) || [''])[0]}</div>` : '';
       const line = b.shanten < 0
         ? `<b>You have Mahjong!</b> Tap the gold button.`
-        : `Throw <b>${tileName(b.tile)}</b>: ${Coach.shortReason(b.tile, coachCtx(0))}${b.shanten === 0 ? '. <b>You\'ll be ready!</b>' : '.'}`;
+        : `${st.shortWin ? `Complete, but only ${st.shortWin.doubles} Double${st.shortWin.doubles === 1 ? '' : 's'} (need ${minDoubles()}). ` : ''}Throw <b>${tileName(b.tile)}</b>: ${Coach.shortReason(b.tile, coachCtx(0))}${b.shanten === 0 ? (b.worth && !b.worth.ok.length && !b.worth.selfOnly.length ? `. Ready, but too few Doubles.` : '. <b>You\'ll be ready!</b>') : '.'}`;
       return `<div class="cbub">${AV}<div class="cbody">${lab}<div>${line}</div></div><button class="why" data-act="why">Why?</button></div>`;
     }
     if (false) {
@@ -2643,12 +2802,20 @@ const Game = (() => {
       let status = '';
       if (me.hand.length % 3 === 1) {
         const sh = shanten(c, me.melds.length);
-        status = sh === 0 ? `<div class="cb-st">You're <b>ready</b>! You win with ${tilesHTML(winningTiles(c, me.melds.length), { size: 'xs' })}</div>` : `<div class="cb-st">${sh} step${sh > 1 ? 's' : ''} from ready</div>`;
+        status = sh === 0 ? `<div class="cb-st">${readyText()}</div>` : `<div class="cb-st">${sh} step${sh > 1 ? 's' : ''} from ready</div>`;
       }
       body = `${st.fbShort ? `<div>${st.fbShort}</div>` : ''}${status}`;
     }
     const why = st.feedback && st.coach && st.coach.advice ? '<button class="why" data-act="why">Why?</button>' : '';
     return body ? `<div class="cbub">${AV}<div class="cbody">${body}</div>${why}</div>` : '';
+  }
+  // "You're ready" line, showing which winning tiles score enough at this table
+  function readyText() {
+    const me = P(0), waits = winningTiles(toCounts(me.hand), me.melds.length), xs = ts => tilesHTML(ts, { size: 'xs' });
+    if (!minDoubles()) return `You're <b>ready</b>! You win with ${xs(waits)}`;
+    const w = waitsWorth(0, me.hand, waits);
+    if (!w.ok.length && !w.selfOnly.length) return `Ready, but none of ${xs(waits)} reach ${minDoubles()} Doubles`;
+    return `You're <b>ready</b>! You win with ${xs(w.ok)}${w.selfOnly.length ? `${w.ok.length ? ' · ' : ''}self-draw only: ${xs(w.selfOnly)}` : ''}${w.short.length ? ` · too few Doubles: ${xs(w.short)}` : ''}`;
   }
   function whySheet() {
     if (!st.why || !st.coach) return '';
@@ -2665,7 +2832,7 @@ const Game = (() => {
     let s;
     if (me.hand.length % 3 === 1) {
       const sh = shanten(c, me.melds.length);
-      if (sh === 0) s = `<b>Ready!</b> Waiting on ${tilesHTML(winningTiles(c, me.melds.length), { size: 'xs' })}`;
+      if (sh === 0) s = readyText();
       else s = `${sh} tile${sh > 1 ? 's' : ''} away from ready`;
     } else if (st.coach) {
       const b = st.coach.opts[0];
@@ -2720,7 +2887,7 @@ const Game = (() => {
         ${scoreBreakdownHTML(R.r)}
         ${R.pao != null ? `<div class="warnbox"><b>PAO!</b> ${P(R.pao).name} let off a cannon by throwing ${R.paoWhy}, and pays for everyone.</div>` : ''}`;
     }
-    return `<div class="modal"><div class="sheet">${body}
+    return `<div class="modal"><div class="sheet" data-result="${R.draw ? 'draw' : R.r.doubles}" data-winner="${R.draw ? '' : R.winner}">${body}
       <table class="standings"><tr><th></th><th>Seat</th><th>Hand</th><th>Chips</th></tr>${standings}</table>${acc}${st.guided ? reviewHTML() : ''}
       ${st.matchOver ? `<h3>Game over</h3><p>${matchSummary()}</p><button class="btn primary" data-act="newmatch">Play again</button>` : `<button class="btn primary" data-act="next">Next hand →</button>`}
       <button class="btn ghost" data-act="quit">Back to menu</button></div></div>`;
@@ -2758,7 +2925,7 @@ const Game = (() => {
     if (myTurn && me.lastDraw != null && handTiles.includes(me.lastDraw)) { drawn = me.lastDraw; handTiles.splice(handTiles.indexOf(drawn), 1); }
     const tileBtn = (t, extra = '') => tileHTML(t, { size: 'hd', cls: `${st.sel === t ? 'sel' : ''} ${hintTiles.includes(t) ? 'hint' : ''} ${extra}`, attrs: myTurn ? `data-tile="${t}" role="button"` : '' });
     el.innerHTML = `<div class="game">
-      <div class="gbar"><span>Round <b>${HONOR_ZH[Math.min(3, st.table)]} ${WIND_NAMES[Math.min(3, st.table)]}</b></span><span>Hand ${st.handNo}</span><span>Wall <b>${st.wall.length}</b></span><button class="icon" data-act="menu" aria-label="Menu">☰</button></div>
+      <div class="gbar"><span>Round <b>${HONOR_ZH[Math.min(3, st.table)]} ${WIND_NAMES[Math.min(3, st.table)]}</b></span><span>Hand ${st.handNo}</span><span>Wall <b>${st.wall.length}</b></span>${minDoubles() ? `<span class="minb">Min ${minDoubles()}</span>` : ''}<button class="icon" data-act="menu" aria-label="Menu">☰</button></div>
       <div class="opps">${[3, 2, 1].map(oppHTML).join('')}</div>
       <div class="tablemsg">${st.last ? tileHTML(st.last.tile, { size: 'md', cls: 'last' }) : ''}<span>${st.msg || ''}</span></div>
       <div class="opp mine ${st.turn === 0 && !st.result ? 'active' : ''}">
@@ -2781,6 +2948,7 @@ const Game = (() => {
     return `<div class="modal"><div class="sheet"><h2>Game menu</h2>
       <label class="row"><input type="checkbox" data-set="coach" ${APP_SETTINGS.coach ? 'checked' : ''}> Coach (grades your discards, gives hints)</label>
       <label class="row"><input type="checkbox" data-set="labels" ${APP_SETTINGS.labels ? 'checked' : ''}> Helper numbers on tiles</label>
+      <label class="row">To win <select data-set="minDoubles">${[0, 3, 4].map(n => `<option value="${n}" ${minDoubles() === n ? 'selected' : ''}>${n ? `at least ${n} Doubles` : 'no minimum (rule book)'}</option>`).join('')}</select></label>
       <label class="row"><input type="checkbox" data-set="showSetup" ${APP_SETTINGS.showSetup !== false ? 'checked' : ''}> Show the dice &amp; wall break before each hand</label>
       <label class="row">Opponents <select data-set="botLevel"><option value="easy" ${APP_SETTINGS.botLevel === 'easy' ? 'selected' : ''}>Relaxed</option><option value="normal" ${APP_SETTINGS.botLevel !== 'easy' ? 'selected' : ''}>Sharp</option></select></label>
       <label class="row">Speed <select data-set="speed"><option value="0.6" ${APP_SETTINGS.speed == 0.6 ? 'selected' : ''}>Slow</option><option value="1" ${APP_SETTINGS.speed == 1 ? 'selected' : ''}>Normal</option><option value="2" ${APP_SETTINGS.speed == 2 ? 'selected' : ''}>Fast</option></select></label>
@@ -2827,7 +2995,7 @@ const Game = (() => {
   function onChange(e) {
     const k = e.target.dataset.set;
     if (!k) return;
-    APP_SETTINGS[k] = e.target.type === 'checkbox' ? e.target.checked : (k === 'speed' ? +e.target.value : e.target.value);
+    APP_SETTINGS[k] = e.target.type === 'checkbox' ? e.target.checked : (k === 'speed' || k === 'minDoubles' ? +e.target.value : e.target.value);
     Store.saveSettings();
     render();
   }
@@ -2853,7 +3021,7 @@ const Game = (() => {
 
 // ===== App shell: storage, navigation, screens =====
 const STORE_KEY = 'joyluck_mj_v1';
-const APP_SETTINGS = { labels: true, coach: true, botLevel: 'normal', speed: 1, showSetup: true };
+const APP_SETTINGS = { labels: true, coach: true, botLevel: 'normal', speed: 1, showSetup: true, minDoubles: 0 };
 window.APP_SETTINGS = APP_SETTINGS;
 
 const Store = (() => {
@@ -2899,6 +3067,15 @@ const ICONS = {
   gear: '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>',
 };
 
+// "Doubles needed to win" chooser, shown on the Play screen and in Settings
+function minChooserHTML() {
+  const n = minDoubles();
+  return `<div class="panel minpick"><h3>Doubles needed to win</h3>
+    <div class="seg">${[0, 3, 4].map(k => `<button data-min="${k}" class="${k === n ? 'on' : ''}">${k ? `${k} Doubles` : 'None'}</button>`).join('')}</div>
+    <p class="muted">${n ? `You can only call Mahjong with <b>${n} or more Doubles</b> (flowers count). The coach and the computer players play for it.` : 'Rule book: any complete hand can win, even a 0-Double Chicken Hand. Some tables play 3 or 4 Doubles to win.'}</p></div>`;
+}
+function setMin(b) { APP_SETTINGS.minDoubles = +b.dataset.min; Store.saveSettings(); toast(minLabel()); }
+
 const App = (() => {
   const main = () => document.getElementById('main');
   let tab = 'learn';
@@ -2943,7 +3120,7 @@ const App = (() => {
         : `<div class="unrow">${tileHTML(31, { size: 'md' })}<div class="untxt"><small>Course complete</small><b>All 14 lessons done!</b></div></div><p class="muted">Keep sharp with coached games and rated puzzles.</p>`}
       </div>
       <div class="duo">
-        <button class="dcard gold" data-coach="1">${tileHTML(28, { size: 'sm' })}<b>${Game.guided() ? 'Resume coached game' : 'Play with Coach'}</b><small>A real game. The coach explains every move.</small></button>
+        <button class="dcard gold" data-coach="1">${tileHTML(28, { size: 'sm' })}<b>${Game.guided() ? 'Resume coached game' : 'Play with Coach'}</b><small>A real game. The coach explains every move.${minDoubles() ? ` <b>${minDoubles()} Doubles to win.</b>` : ''}</small></button>
         <button class="dcard jade" data-daily="1">${tileHTML(14, { size: 'sm' })}<b>Daily warm-up</b><small>5 quick rated puzzles</small></button>
       </div>
       ${LEVELS.map((lv, li) => {
@@ -3137,6 +3314,7 @@ const App = (() => {
   function PlayMenu(m) {
     const d = Store.d;
     m.innerHTML = `<header class="hero"><div><h1>Play</h1><p>You vs 3 computer players, Joyluck rules</p></div></header>
+      ${minChooserHTML()}
       <button class="cta coachcta" data-coach="1"><span class="ico">${tileHTML(28, { size: 'sm' })}</span><span><small>The coach explains every move and reviews your hand</small><b>Play with Coach</b></span><span>›</span></button>
       ${Game.active() ? `<button class="cta" data-resume="1"><span class="ico">${tileHTML(9, { size: 'sm' })}</span><span><small>Game in progress</small><b>Resume game</b></span><span>›</span></button>` : ''}
       <button class="cta ${Game.active() ? 'alt' : ''}" data-new="1"><span class="ico">${tileHTML(27, { size: 'sm' })}</span><span><small>East round · about 4–8 hands</small><b>Quick game</b></span><span>›</span></button>
@@ -3154,6 +3332,8 @@ const App = (() => {
       </ul></div>
       <p class="foot">Hands won: ${d.gamesWon || 0} · Hands played: ${d.handsPlayed || 0} · Games won: ${d.matchesWon || 0}</p>`;
     m.onclick = e => {
+      const mb = e.target.closest('[data-min]');
+      if (mb) { setMin(mb); return PlayMenu(m); }
       const b = e.target.closest('[data-new],[data-resume],[data-coach]');
       if (!b) return;
       if (b.dataset.coach) go('game', { rounds: 1, guided: true });
@@ -3192,7 +3372,7 @@ const App = (() => {
           <li><b>East throws both dice.</b> Count anti-clockwise from East: <b>E</b> 1, 5, 9 · <b>S</b> 2, 6, 10 · <b>W</b> 3, 7, 11 · <b>N</b> 4, 8, 12.</li>
           <li><b>Break:</b> on that wall, count the dice number in pairs from the player's <b>right</b>. Lift that pair onto the one before it. The pairs before the gap are the <b>flower wall</b>.</li>
           <li><b>Deal</b> from the gap, taking tiles <b>clockwise</b>. East, South, West, North take 4 tiles at a time, three times round, then 1 each. East takes 1 extra: <b>East 14, others 13</b>.</li>
-          <li><b>Flowers:</b> everyone puts out Flowers and replaces them from the flower wall before play.</li>
+          <li><b>"Let's rack it!":</b> East calls it, and everyone opens their tiles. Flowers are put out face up. East then takes replacements from the flower wall for each player, back to 13 (East 14).</li>
           <li><b>East discards first.</b> Play moves anti-clockwise; tiles are taken from the wall clockwise. Upper player = left, Lower = right.</li></ol>
         ${wallSVG({ seatAt: [0, 1, 2, 3], labels: SEAT_NAMES, brokenPos: 1, n: 6, dice: [4, 2] })}${breakStripSVG(6, "South's")}${WALL_LEGEND}
         <p class="muted center">Example: East throws 6, so South's wall breaks at the 6th pair.</p></div>
@@ -3247,11 +3427,13 @@ const App = (() => {
       <div class="panel"><h3>Settings</h3>
         <label class="row"><input type="checkbox" data-set="labels" ${APP_SETTINGS.labels ? 'checked' : ''}> <span>Helper numbers/letters on tiles</span></label>
         <label class="row"><input type="checkbox" data-set="coach" ${APP_SETTINGS.coach ? 'checked' : ''}> <span>Coach in games</span></label></div>
+      ${minChooserHTML()}
       <div class="panel"><h3>Put it on your home screen</h3><p><b>iPhone</b>: open in Safari → Share → <i>Add to Home Screen</i>.<br><b>Android</b>: Chrome menu ⋮ → <i>Add to Home screen</i>.</p><p class="muted">Your progress is saved on this phone.</p></div>
       <div class="panel"><h3>Ranks</h3><p>${RANKS.map(r => `${r[2]} ${r[1]} ${r[0] ? `(${r[0]}+)` : ''}`).join('<br>')}</p></div>
       <button class="btn ghost danger" data-reset="1">Reset all progress</button>`;
     m.onclick = e => {
       const b = e.target.closest('button'); if (!b) return;
+      if (b.dataset.min) { setMin(b); return Profile(m); }
       if (b.dataset.back) go('learn');
       if (b.dataset.reset) { if (b.dataset.armed) Store.reset(); else { b.dataset.armed = 1; b.textContent = 'Tap again to erase all progress'; } }
     };
